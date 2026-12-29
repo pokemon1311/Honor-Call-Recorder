@@ -10,6 +10,9 @@ A native-feeling, open-source call recorder crafted specifically for **HONOR Mag
 <p align="center">
   <img src="docs/screenshots/screenshot_incall.jpg" width="260" alt="Native Honor In-Call Floating Pill" />
   &nbsp;&nbsp;
+  <img src="docs/screenshots/screenshot_calllog.png" width="260" alt="Native Honor Call Log Recording Sync" />
+</p>
+<p align="center">
   <img src="docs/screenshots/screenshot_home.jpg" width="260" alt="Honor Call Recorder Light Mode" />
   &nbsp;&nbsp;
   <img src="docs/screenshots/screenshot_dark.jpg" width="260" alt="Honor Call Recorder Dark Mode" />
