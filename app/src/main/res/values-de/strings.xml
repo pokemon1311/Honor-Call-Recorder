@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Anruf-Rekorder</string>
+    <string name="app_subtitle">HONOR MagicOS • Anrufliste-Sync</string>
+    <string name="accessibility_label">Anruf-Rekorder (Honor)</string>
+    <string name="accessibility_description">Zeigt die Honor-Aufnahmetaste während Anrufen und erkennt WhatsApp/Viber/VoIP-Anrufe automatisch.</string>
+
+    <string name="cd_settings">Einstellungen</string>
+    <string name="cd_refresh">Aktualisieren</string>
+    <string name="cd_clear_search">Suche löschen</string>
+    <string name="cd_play">Abspielen</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_share">Teilen</string>
+    <string name="cd_delete">Löschen</string>
+
+    <string name="badge_recording">AUFNAHME • %1$s</string>
+    <string name="badge_modem_ready">NATIVES MODEM AKTIV</string>
+    <string name="badge_need_shizuku_perm">SHIZUKU-BERECHTIGUNG NÖTIG</string>
+    <string name="badge_shizuku_off">SHIZUKU NICHT AKTIV</string>
+    <string name="btn_record_now">Aufnehmen</string>
+    <string name="btn_stop">Stopp</string>
+    <string name="hero_title_recording">Aufnahme aktiv (%1$s)</string>
+    <string name="hero_title_ready">Bereit für Anrufaufnahmen</string>
+    <string name="hero_title_start_shizuku">Shizuku für Modem-Audio starten</string>
+    <string name="hero_subtitle">Mit Honor-Anrufliste (@) verbunden • Sounds/CallRecord • %1$d Aufnahmen</string>
+    <string name="btn_grant_shizuku">Shizuku erlauben</string>
+    <string name="btn_open_shizuku">Shizuku öffnen</string>
+
+    <string name="storage_title">Zugriff auf Sounds/CallRecord</string>
+    <string name="storage_subtitle">Erforderlich für Honor-Anrufliste und Sprachrekorder.</string>
+    <string name="btn_allow">Erlauben</string>
+
+    <string name="setting_auto_record_title">Anrufe automatisch aufnehmen</string>
+    <string name="setting_auto_record_sub">Nimmt alle ein- und ausgehenden Mobilfunkanrufe auf</string>
+    <string name="setting_overlay_title">Honor-Taste im Anruf</string>
+    <string name="setting_overlay_sub">Schwebende Kapsel mit Timer über dem Anrufbildschirm</string>
+    <string name="setting_voip_title">App-Anrufe (VoIP)</string>
+    <string name="setting_voip_sub">Ausgewählte Messenger-Anrufe automatisch aufnehmen</string>
+
+    <string name="section_recordings">Aufgenommene Anrufe</string>
+    <string name="search_placeholder">Nach Name oder Nummer suchen…</string>
+    <string name="filter_all">Alle</string>
+    <string name="filter_calls">Telefon</string>
+    <string name="filter_apps">Apps</string>
+    <string name="filter_all_dates">Alle Daten</string>
+    <string name="cd_pick_date">Datum im Kalender wählen</string>
+    <string name="btn_ok">OK</string>
+    <string name="btn_cancel">Abbrechen</string>
+    <string name="empty_search">Keine passenden Aufnahmen</string>
+    <string name="empty_recordings">Noch keine Anrufaufnahmen</string>
+    <string name="empty_recordings_sub">Aufnahmen werden in Sounds/CallRecord gespeichert und erscheinen in der Honor-Anrufliste.</string>
+    <string name="badge_call_log">Anrufliste</string>
+    <string name="share_chooser_title">Anrufaufnahme teilen</string>
+
+    <string name="notif_channel_name">Anruf-Rekorder</string>
+    <string name="notif_channel_desc">Aktive Anrufaufnahme</string>
+    <string name="notif_ready">Anruf-Rekorder ist bereit</string>
+    <string name="notif_recording_modem">Anruf wird aufgenommen (Natives Modem)</string>
+    <string name="notif_recording_source">Anruf wird aufgenommen (%1$s)</string>
+    <string name="notif_error">Aufnahmefehler: %1$s</string>
+    <string name="notif_saved">In Sounds/CallRecord gespeichert</string>
+    <string name="overlay_record">Rec</string>
+</resources>

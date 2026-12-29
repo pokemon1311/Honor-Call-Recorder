@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Enregistreur d\'appels</string>
+    <string name="app_subtitle">HONOR MagicOS • Journal d\'appels</string>
+    <string name="accessibility_label">Enregistreur d\'appels (Honor)</string>
+    <string name="accessibility_description">Affiche le bouton flottant Honor pendant les appels et détecte les appels WhatsApp/Viber/VoIP.</string>
+
+    <string name="cd_settings">Paramètres</string>
+    <string name="cd_refresh">Actualiser</string>
+    <string name="cd_clear_search">Effacer la recherche</string>
+    <string name="cd_play">Lire</string>
+    <string name="cd_pause">Pause</string>
+    <string name="cd_share">Partager</string>
+    <string name="cd_delete">Supprimer</string>
+
+    <string name="badge_recording">ENREGISTREMENT • %1$s</string>
+    <string name="badge_modem_ready">MODEM NATIF ACTIF</string>
+    <string name="badge_need_shizuku_perm">AUTORISATION SHIZUKU REQUISE</string>
+    <string name="badge_shizuku_off">SHIZUKU INACTIF</string>
+    <string name="btn_record_now">Enregistrer</string>
+    <string name="btn_stop">Arrêter</string>
+    <string name="hero_title_recording">Enregistrement actif (%1$s)</string>
+    <string name="hero_title_ready">Prêt à enregistrer les appels</string>
+    <string name="hero_title_start_shizuku">Lancez Shizuku pour l\'audio modem</string>
+    <string name="hero_subtitle">Lié au Journal Honor (@) • Sounds/CallRecord • %1$d fichiers</string>
+    <string name="btn_grant_shizuku">Autoriser Shizuku</string>
+    <string name="btn_open_shizuku">Ouvrir Shizuku</string>
+
+    <string name="storage_title">Accès à Sounds/CallRecord</string>
+    <string name="storage_subtitle">Requis pour afficher les enregistrements dans le journal d\'appels Honor.</string>
+    <string name="btn_allow">Autoriser</string>
+
+    <string name="setting_auto_record_title">Enregistrement automatique</string>
+    <string name="setting_auto_record_sub">Enregistre automatiquement tous les appels GSM entrants et sortants</string>
+    <string name="setting_overlay_title">Bouton Honor en appel</string>
+    <string name="setting_overlay_sub">Capsule flottante avec minuteur pendant l\'appel</string>
+    <string name="setting_voip_title">Appels d\'applications (VoIP)</string>
+    <string name="setting_voip_sub">Enregistrer automatiquement les messageries sélectionnées</string>
+
+    <string name="section_recordings">Appels enregistrés</string>
+    <string name="search_placeholder">Rechercher par nom ou numéro…</string>
+    <string name="filter_all">Tous</string>
+    <string name="filter_calls">Téléphone</string>
+    <string name="filter_apps">Apps</string>
+    <string name="filter_all_dates">Toutes les dates</string>
+    <string name="cd_pick_date">Choisir une date</string>
+    <string name="btn_ok">OK</string>
+    <string name="btn_cancel">Annuler</string>
+    <string name="empty_search">Aucun résultat</string>
+    <string name="empty_recordings">Aucun appel enregistré</string>
+    <string name="empty_recordings_sub">Les fichiers sont enregistrés dans Sounds/CallRecord et liés au journal Honor.</string>
+    <string name="badge_call_log">Journal</string>
+    <string name="share_chooser_title">Partager l\'enregistrement</string>
+
+    <string name="notif_channel_name">Enregistreur d\'appels</string>
+    <string name="notif_channel_desc">Enregistrement d\'appel actif</string>
+    <string name="notif_ready">Enregistreur prêt</string>
+    <string name="notif_recording_modem">Enregistrement (Modem natif)</string>
+    <string name="notif_recording_source">Enregistrement (%1$s)</string>
+    <string name="notif_error">Erreur d\'enregistrement : %1$s</string>
+    <string name="notif_saved">Enregistré dans Sounds/CallRecord</string>
+    <string name="overlay_record">Enreg.</string>
+</resources>

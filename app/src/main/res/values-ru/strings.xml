@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Запись звонков</string>
+    <string name="app_subtitle">HONOR MagicOS • Синхр. с журналом</string>
+    <string name="accessibility_label">Запись звонков (Honor)</string>
+    <string name="accessibility_description">Отображает кнопку записи в стиле Honor во время вызова и определяет звонки WhatsApp/Viber/VoIP.</string>
+
+    <string name="cd_settings">Настройки</string>
+    <string name="cd_refresh">Обновить</string>
+    <string name="cd_clear_search">Очистить поиск</string>
+    <string name="cd_play">Воспроизвести</string>
+    <string name="cd_pause">Пауза</string>
+    <string name="cd_share">Поделиться</string>
+    <string name="cd_delete">Удалить</string>
+
+    <string name="badge_recording">ЗАПИСЬ • %1$s</string>
+    <string name="badge_modem_ready">МОДЕМ АКТИВЕН (VOICE_CALL)</string>
+    <string name="badge_need_shizuku_perm">НУЖНО РАЗРЕШЕНИЕ SHIZUKU</string>
+    <string name="badge_shizuku_off">SHIZUKU НЕ ЗАПУЩЕН</string>
+    <string name="btn_record_now">Запись</string>
+    <string name="btn_stop">Стоп</string>
+    <string name="hero_title_recording">Идёт запись (%1$s)</string>
+    <string name="hero_title_ready">Готово к записи звонков</string>
+    <string name="hero_title_start_shizuku">Запустите Shizuku для записи с линии</string>
+    <string name="hero_subtitle">Синхр. с журналом вызовов Honor (@) • Sounds/CallRecord • %1$d записей</string>
+    <string name="btn_grant_shizuku">Разрешить Shizuku</string>
+    <string name="btn_open_shizuku">Открыть Shizuku</string>
+
+    <string name="storage_title">Доступ к Sounds/CallRecord</string>
+    <string name="storage_subtitle">Нужен для отображения записей в журнале вызовов и диктофоне Honor.</string>
+    <string name="btn_allow">Разрешить</string>
+
+    <string name="setting_auto_record_title">Автозапись звонков</string>
+    <string name="setting_auto_record_sub">Автоматически записывать все входящие и исходящие GSM-звонки</string>
+    <string name="setting_overlay_title">Кнопка Honor во время звонка</string>
+    <string name="setting_overlay_sub">Плавающая капсула с таймером поверх экрана вызова</string>
+    <string name="setting_voip_title">Звонки в приложениях (VoIP)</string>
+    <string name="setting_voip_sub">Автоматически записывать выбранные мессенджеры</string>
+
+    <string name="section_recordings">Записанные звонки</string>
+    <string name="search_placeholder">Поиск по имени или номеру…</string>
+    <string name="filter_all">Все</string>
+    <string name="filter_calls">Телефон</string>
+    <string name="filter_apps">Приложения</string>
+    <string name="filter_all_dates">Все даты</string>
+    <string name="cd_pick_date">Выбрать дату в календаре</string>
+    <string name="btn_ok">ОК</string>
+    <string name="btn_cancel">Отмена</string>
+    <string name="empty_search">Ничего не найдено</string>
+    <string name="empty_recordings">Пока нет записей звонков</string>
+    <string name="empty_recordings_sub">Записи сохраняются в Sounds/CallRecord и появляются в журнале вызовов Honor.</string>
+    <string name="badge_call_log">Журнал</string>
+    <string name="share_chooser_title">Поделиться записью</string>
+
+    <string name="notif_channel_name">Запись звонков</string>
+    <string name="notif_channel_desc">Активная запись вызова</string>
+    <string name="notif_ready">Запись звонков готова</string>
+    <string name="notif_recording_modem">Запись звонка (С линии)</string>
+    <string name="notif_recording_source">Запись звонка (%1$s)</string>
+    <string name="notif_error">Ошибка записи: %1$s</string>
+    <string name="notif_saved">Сохранено в Sounds/CallRecord</string>
+    <string name="overlay_record">Запись</string>
+</resources>

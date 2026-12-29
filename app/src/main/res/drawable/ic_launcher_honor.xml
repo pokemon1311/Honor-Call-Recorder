@@ -1,0 +1,52 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Honor MagicOS Deep Blue Gradient Background -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient
+                android:startX="12"
+                android:startY="8"
+                android:endX="96"
+                android:endY="100"
+                android:type="linear">
+                <item android:offset="0.0" android:color="#1E90FF" />
+                <item android:offset="0.55" android:color="#0066EE" />
+                <item android:offset="1.0" android:color="#003EB3" />
+            </gradient>
+        </aapt:attr>
+    </path>
+
+    <!-- Subtle acoustic aura ring -->
+    <path
+        android:fillColor="#1AFFFFFF"
+        android:pathData="M54,54m-36,0a36,36 0,1 1,72 0a36,36 0,1 1,-72 0" />
+
+    <!-- Sound wave bars (left & right) -->
+    <path
+        android:fillColor="#99FFFFFF"
+        android:pathData="M29,46a2.5,2.5 0,0 1,2.5 2.5v11a2.5,2.5 0,0 1,-5 0v-11A2.5,2.5 0,0 1,29 46z" />
+    <path
+        android:fillColor="#99FFFFFF"
+        android:pathData="M79,46a2.5,2.5 0,0 1,2.5 2.5v11a2.5,2.5 0,0 1,-5 0v-11A2.5,2.5 0,0 1,79 46z" />
+
+    <!-- Sleek Microphone Capsule -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M54,28c-6.08,0 -11,4.92 -11,11v15c0,6.08 4.92,11 11,11s11,-4.92 11,-11V39C65,32.92 60.08,28 54,28z" />
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M71,52.5h-3.6c0,7.4 -6.0,13.4 -13.4,13.4s-13.4,-6.0 -13.4,-13.4H37c0,8.7 6.5,15.9 15,16.9V77h-6v3.6h16V77h-6v-7.6C64.5,68.4 71,61.2 71,52.5z" />
+
+    <!-- Honor Red Live Record Dot with crisp white halo -->
+    <path
+        android:fillColor="#FFFFFF"
+        android:pathData="M75,32m-8.5,0a8.5,8.5 0,1 1,17 0a8.5,8.5 0,1 1,-17 0" />
+    <path
+        android:fillColor="#FF3B30"
+        android:pathData="M75,32m-6,0a6,6 0,1 1,12 0a6,6 0,1 1,-12 0" />
+</vector>

@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Snimač poziva</string>
+    <string name="app_subtitle">HONOR MagicOS • Call Log Sync</string>
+    <string name="accessibility_label">Snimač poziva (Honor)</string>
+    <string name="accessibility_description">Omogućava prikaz Honor dugmeta za snimanje tokom poziva i prepoznavanje WhatsApp/Viber/VoIP poziva.</string>
+
+    <string name="cd_settings">Podešavanja</string>
+    <string name="cd_refresh">Osveži</string>
+    <string name="cd_clear_search">Obriši pretragu</string>
+    <string name="cd_play">Pusti</string>
+    <string name="cd_pause">Pauza</string>
+    <string name="cd_share">Podeli</string>
+    <string name="cd_delete">Obriši</string>
+
+    <string name="badge_recording">SNIMANJE • %1$s</string>
+    <string name="badge_modem_ready">NATIVNI MODEM AKTIVAN</string>
+    <string name="badge_need_shizuku_perm">ČEKA SHIZUKU DOZVOLU</string>
+    <string name="badge_shizuku_off">SHIZUKU NIJE POKRENUT</string>
+    <string name="btn_record_now">Snimi</string>
+    <string name="btn_stop">Stop</string>
+    <string name="hero_title_recording">Aktivno snimanje (%1$s)</string>
+    <string name="hero_title_ready">Spremno za snimanje poziva</string>
+    <string name="hero_title_start_shizuku">Pokreni Shizuku za modem zvuk</string>
+    <string name="hero_subtitle">Povezano sa Honor Call Log-om (@) • Sounds/CallRecord • %1$d snimaka</string>
+    <string name="btn_grant_shizuku">Dozvoli Shizuku pristup</string>
+    <string name="btn_open_shizuku">Otvori Shizuku</string>
+
+    <string name="storage_title">Pristup folderu Sounds/CallRecord</string>
+    <string name="storage_subtitle">Potrebno za prikaz snimaka u Honor Call Log-u i Snimaču zvuka.</string>
+    <string name="btn_allow">Dozvoli</string>
+
+    <string name="setting_auto_record_title">Automatsko snimanje poziva</string>
+    <string name="setting_auto_record_sub">Snima svaki dolazni i odlazni GSM poziv</string>
+    <string name="setting_overlay_title">Honor dugme tokom poziva</string>
+    <string name="setting_overlay_sub">Plutajuća kapsula sa tajmerom preko poziva</string>
+    <string name="setting_voip_title">Pozivi u aplikacijama</string>
+    <string name="setting_voip_sub">Automatski snima izabrane VoIP aplikacije</string>
+
+    <string name="section_recordings">Snimljeni pozivi</string>
+    <string name="search_placeholder">Pretraži po imenu ili broju…</string>
+    <string name="filter_all">Svi</string>
+    <string name="filter_calls">Telefon</string>
+    <string name="filter_apps">Aplikacije</string>
+    <string name="filter_all_dates">Svi datumi</string>
+    <string name="cd_pick_date">Izaberi datum iz kalendara</string>
+    <string name="btn_ok">U redu</string>
+    <string name="btn_cancel">Otkaži</string>
+    <string name="empty_search">Nema rezultata pretrage</string>
+    <string name="empty_recordings">Još nema snimljenih poziva</string>
+    <string name="empty_recordings_sub">Snimci se automatski čuvaju u Sounds/CallRecord i pojavljuju u Honor Call Log-u.</string>
+    <string name="badge_call_log">Call Log</string>
+    <string name="share_chooser_title">Podeli snimak poziva</string>
+
+    <string name="notif_channel_name">Snimač poziva</string>
+    <string name="notif_channel_desc">Aktivno snimanje poziva</string>
+    <string name="notif_ready">Snimač poziva je spreman</string>
+    <string name="notif_recording_modem">Snimanje poziva (Nativni modem)</string>
+    <string name="notif_recording_source">Snimanje poziva (%1$s)</string>
+    <string name="notif_error">Greška snimanja: %1$s</string>
+    <string name="notif_saved">Snimak sačuvan u Sounds/CallRecord</string>
+    <string name="overlay_record">Snimi</string>
+</resources>
