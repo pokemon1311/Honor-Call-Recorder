@@ -8,9 +8,11 @@
 A native-feeling, open-source call recorder crafted specifically for **HONOR MagicOS** smartphones — including **EEA / Global (`C431`)** devices where built-in call recording is hidden by regional SIM/network restrictions.
 
 <p align="center">
-  <img src="docs/screenshots/screenshot_home.jpg" width="320" alt="Honor Call Recorder Light Mode" />
-  &nbsp;&nbsp;&nbsp;
-  <img src="docs/screenshots/screenshot_dark.jpg" width="320" alt="Honor Call Recorder Dark Mode" />
+  <img src="docs/screenshots/screenshot_incall.jpg" width="260" alt="Native Honor In-Call Floating Pill" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/screenshot_home.jpg" width="260" alt="Honor Call Recorder Light Mode" />
+  &nbsp;&nbsp;
+  <img src="docs/screenshots/screenshot_dark.jpg" width="260" alt="Honor Call Recorder Dark Mode" />
 </p>
 
 ---
