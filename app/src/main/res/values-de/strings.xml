@@ -28,6 +28,10 @@
 
     <string name="storage_title">Zugriff auf Sounds/CallRecord</string>
     <string name="storage_subtitle">Erforderlich für Honor-Anrufliste und Sprachrekorder.</string>
+    <string name="overlay_perm_title">Über anderen Apps einblenden</string>
+    <string name="overlay_perm_subtitle">Erforderlich für die schwebende Honor-Aufnahmekapsel im Anruf.</string>
+    <string name="a11y_perm_title">Bedienungshilfen-Dienst</string>
+    <string name="a11y_perm_subtitle">Sichert zuverlässige Hintergrund-Aufnahme und erkennt VoIP-Anrufe.</string>
     <string name="btn_allow">Erlauben</string>
 
     <string name="setting_auto_record_title">Anrufe automatisch aufnehmen</string>
