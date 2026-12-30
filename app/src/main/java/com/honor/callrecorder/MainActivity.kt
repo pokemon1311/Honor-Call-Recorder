@@ -102,6 +102,9 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -161,6 +164,8 @@ class MainActivity : ComponentActivity() {
                 HonorRecorderScreen(
                     onOpenShizuku = { openShizukuApp() },
                     onOpenStorageSettings = { openAllFilesAccessSettings() },
+                    onOpenOverlaySettings = { openOverlayPermissionSettings() },
+                    onOpenA11ySettings = { openAccessibilitySettings() },
                     onShareFile = { file -> shareRecording(file) }
                 )
             }
@@ -211,6 +216,25 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    private fun openOverlayPermissionSettings() {
+        try {
+            val intent = Intent(
+                Settings.ACTION_MANAGE_OVERLAY_PERMISSION,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        } catch (_: Throwable) {
+            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+        }
+    }
+
+    private fun openAccessibilitySettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
+        } catch (_: Throwable) {
+        }
+    }
+
     private fun shareRecording(file: File) {
         try {
             val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
@@ -256,6 +280,8 @@ private fun HonorMagicTheme(content: @Composable () -> Unit) {
 private fun HonorRecorderScreen(
     onOpenShizuku: () -> Unit,
     onOpenStorageSettings: () -> Unit,
+    onOpenOverlaySettings: () -> Unit,
+    onOpenA11ySettings: () -> Unit,
     onShareFile: (File) -> Unit
 ) {
     val context = LocalContext.current
@@ -423,9 +449,33 @@ private fun HonorRecorderScreen(
         }
     }
 
-    val hasAllFilesAccess = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        Environment.isExternalStorageManager()
-    } else true
+    fun checkA11yEnabled(): Boolean {
+        val enabled = Settings.Secure.getString(
+            context.contentResolver,
+            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
+        ).orEmpty()
+        return enabled.contains(context.packageName, ignoreCase = true)
+    }
+
+    var hasAllFilesAccess by remember {
+        mutableStateOf(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager() else true)
+    }
+    var hasOverlayAccess by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
+    var hasA11yAccess by remember { mutableStateOf(checkA11yEnabled()) }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasAllFilesAccess = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager() else true
+                hasOverlayAccess = Settings.canDrawOverlays(context)
+                hasA11yAccess = checkA11yEnabled()
+                recordings = RecordingRepository.listRecordings(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
 
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
@@ -508,39 +558,32 @@ private fun HonorRecorderScreen(
                 )
             }
 
-            // Storage permission warning if needed
+            // Storage / Overlay / Accessibility permission prompts if needed
             if (!hasAllFilesAccess) {
                 item {
-                    Card(
-                        shape = RoundedCornerShape(22.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = HonorOrange)
-                            Spacer(Modifier.width(12.dp))
-                            Column(Modifier.weight(1f)) {
-                                Text(stringResource(R.string.storage_title), fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                                Text(
-                                    stringResource(R.string.storage_subtitle),
-                                    fontSize = 12.sp,
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                                )
-                            }
-                            Spacer(Modifier.width(8.dp))
-                            Button(
-                                onClick = onOpenStorageSettings,
-                                colors = ButtonDefaults.buttonColors(containerColor = HonorBlue),
-                                shape = RoundedCornerShape(14.dp)
-                            ) {
-                                Text(stringResource(R.string.btn_allow), color = Color.White, fontSize = 13.sp)
-                            }
-                        }
-                    }
+                    PermissionPromptCard(
+                        title = stringResource(R.string.storage_title),
+                        subtitle = stringResource(R.string.storage_subtitle),
+                        onAllow = onOpenStorageSettings
+                    )
+                }
+            }
+            if (!hasOverlayAccess) {
+                item {
+                    PermissionPromptCard(
+                        title = stringResource(R.string.overlay_perm_title),
+                        subtitle = stringResource(R.string.overlay_perm_subtitle),
+                        onAllow = onOpenOverlaySettings
+                    )
+                }
+            }
+            if (!hasA11yAccess) {
+                item {
+                    PermissionPromptCard(
+                        title = stringResource(R.string.a11y_perm_title),
+                        subtitle = stringResource(R.string.a11y_perm_subtitle),
+                        onAllow = onOpenA11ySettings
+                    )
                 }
             }
 
@@ -1292,6 +1335,44 @@ private fun RecordingItemCard(
                         )
                     }
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun PermissionPromptCard(
+    title: String,
+    subtitle: String,
+    onAllow: () -> Unit
+) {
+    Card(
+        shape = RoundedCornerShape(22.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = HonorOrange)
+            Spacer(Modifier.width(12.dp))
+            Column(Modifier.weight(1f)) {
+                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                Text(
+                    subtitle,
+                    fontSize = 12.sp,
+                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
+                )
+            }
+            Spacer(Modifier.width(8.dp))
+            Button(
+                onClick = onAllow,
+                colors = ButtonDefaults.buttonColors(containerColor = HonorBlue),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(stringResource(R.string.btn_allow), color = Color.White, fontSize = 13.sp)
             }
         }
     }
