@@ -31,6 +31,10 @@
     <!-- Storage permission card -->
     <string name="storage_title">Access to Sounds/CallRecord</string>
     <string name="storage_subtitle">Required to show recordings in Honor Call Log and Sound Recorder.</string>
+    <string name="overlay_perm_title">Display over other apps</string>
+    <string name="overlay_perm_subtitle">Required to show the floating Honor recording pill during calls.</string>
+    <string name="a11y_perm_title">Accessibility service</string>
+    <string name="a11y_perm_subtitle">Keeps background auto-recording reliable and detects WhatsApp/VoIP calls.</string>
     <string name="btn_allow">Allow</string>
 
     <!-- Settings -->
