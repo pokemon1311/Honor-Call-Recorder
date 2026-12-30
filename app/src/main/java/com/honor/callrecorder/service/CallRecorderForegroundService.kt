@@ -7,10 +7,13 @@ import android.app.PendingIntent
 import android.app.Service
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.content.pm.ServiceInfo
 import android.graphics.Color
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.media.MediaRecorder
+import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
@@ -24,6 +27,7 @@ import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.app.NotificationCompat
+import androidx.core.app.ServiceCompat
 import com.honor.callrecorder.MainActivity
 import com.honor.callrecorder.R
 import com.honor.callrecorder.RecorderPrefs
@@ -31,6 +35,7 @@ import com.honor.callrecorder.RecordingStateHolder
 import com.honor.callrecorder.audio.FallbackMicRecorder
 import com.honor.callrecorder.data.RecordingRepository
 import com.honor.callrecorder.shizuku.ShizukuBridge
+import rikka.shizuku.Shizuku
 import java.io.File
 import java.util.Locale
 
@@ -114,8 +119,34 @@ class CallRecorderForegroundService : Service() {
         createNotificationChannel()
     }
 
+    private fun startForegroundSafe(notification: Notification) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+            try {
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIF_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
+                )
+                return
+            } catch (se: SecurityException) {
+                // Started from background BroadcastReceiver without TOP/Accessibility exemption:
+                // fall back to SPECIAL_USE (recording runs inside Shizuku uid=2000 process anyway).
+                Log.w(TAG, "MICROPHONE FGS not eligible from background, using SPECIAL_USE: ${se.message}")
+                ServiceCompat.startForeground(
+                    this,
+                    NOTIF_ID,
+                    notification,
+                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                )
+                return
+            }
+        }
+        startForeground(NOTIF_ID, notification)
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForeground(NOTIF_ID, buildNotification(getString(R.string.notif_ready)))
+        startForegroundSafe(buildNotification(getString(R.string.notif_ready)))
 
         when (intent?.action) {
             ACTION_CALL_STARTED -> {
@@ -134,7 +165,7 @@ class CallRecorderForegroundService : Service() {
                     // Brief delay so telephony audio routing settles into IN_CALL mode
                     mainHandler.postDelayed({
                         if (RecordingStateHolder.state.value.isInCall && !isRecording) {
-                            startRecordingInternal()
+                            startRecordingWhenReady(retriesLeft = 15)
                         }
                     }, 600L)
                 }
@@ -154,7 +185,7 @@ class CallRecorderForegroundService : Service() {
                 if (RecorderPrefs.isAutoRecordEnabled(this) && !isRecording) {
                     mainHandler.postDelayed({
                         if (RecordingStateHolder.state.value.isInCall && !isRecording) {
-                            startRecordingInternal()
+                            startRecordingWhenReady(retriesLeft = 15)
                         }
                     }, 500L)
                 }
@@ -173,7 +204,7 @@ class CallRecorderForegroundService : Service() {
                         internalMode = true
                     }
                     ShizukuBridge.refreshStatus()
-                    startRecordingInternal()
+                    startRecordingWhenReady(retriesLeft = 12)
                 }
             }
 
@@ -194,6 +225,29 @@ class CallRecorderForegroundService : Service() {
         }
 
         return START_NOT_STICKY
+    }
+
+    /**
+     * On cold process start (when MagicOS killed our idle app in background),
+     * Shizuku.bindUserService() takes ~200-800ms to connect. Wait up to 3s for
+     * ShizukuRecorderService before starting so we always get native VOICE_CALL audio.
+     */
+    private fun startRecordingWhenReady(retriesLeft: Int) {
+        if (isRecording) return
+        val shizukuReady = ShizukuBridge.getService() != null
+        val shizukuAvailableToConnect = try {
+            Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
+        } catch (_: Throwable) {
+            false
+        }
+        if (!shizukuReady && shizukuAvailableToConnect && retriesLeft > 0) {
+            ShizukuBridge.refreshStatus()
+            mainHandler.postDelayed({
+                startRecordingWhenReady(retriesLeft - 1)
+            }, 200L)
+            return
+        }
+        startRecordingInternal()
     }
 
     private fun startRecordingInternal() {
@@ -406,7 +460,7 @@ class CallRecorderForegroundService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!moved) {
-                        if (isRecording) stopRecordingInternal() else startRecordingInternal()
+                        if (isRecording) stopRecordingInternal() else startRecordingWhenReady(10)
                     }
                     true
                 }
