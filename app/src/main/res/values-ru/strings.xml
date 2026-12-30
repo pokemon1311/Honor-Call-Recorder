@@ -28,6 +28,10 @@
 
     <string name="storage_title">Доступ к Sounds/CallRecord</string>
     <string name="storage_subtitle">Нужен для отображения записей в журнале вызовов и диктофоне Honor.</string>
+    <string name="overlay_perm_title">Поверх других окон</string>
+    <string name="overlay_perm_subtitle">Нужно для отображения плавающей капсулы Honor во время звонка.</string>
+    <string name="a11y_perm_title">Специальные возможности</string>
+    <string name="a11y_perm_subtitle">Обеспечивает надёжную автозапись в фоне и определение звонков VoIP.</string>
     <string name="btn_allow">Разрешить</string>
 
     <string name="setting_auto_record_title">Автозапись звонков</string>
