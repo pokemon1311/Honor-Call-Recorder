@@ -28,6 +28,10 @@
 
     <string name="storage_title">Accès à Sounds/CallRecord</string>
     <string name="storage_subtitle">Requis pour afficher les enregistrements dans le journal d\'appels Honor.</string>
+    <string name="overlay_perm_title">Superposition sur d\'autres apps</string>
+    <string name="overlay_perm_subtitle">Requis pour afficher la capsule flottante Honor pendant un appel.</string>
+    <string name="a11y_perm_title">Service d\'accessibilité</string>
+    <string name="a11y_perm_subtitle">Fiabilise l\'enregistrement automatique et détecte les appels VoIP.</string>
     <string name="btn_allow">Autoriser</string>
 
     <string name="setting_auto_record_title">Enregistrement automatique</string>
