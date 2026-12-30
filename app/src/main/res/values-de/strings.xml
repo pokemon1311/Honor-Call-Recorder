@@ -16,14 +16,17 @@
     <string name="badge_recording">AUFNAHME • %1$s</string>
     <string name="badge_modem_ready">NATIVES MODEM AKTIV</string>
     <string name="badge_need_shizuku_perm">SHIZUKU-BERECHTIGUNG NÖTIG</string>
+    <string name="badge_shizuku_missing">SHIZUKU NICHT INSTALLIERT</string>
     <string name="badge_shizuku_off">SHIZUKU NICHT AKTIV</string>
     <string name="btn_record_now">Aufnehmen</string>
     <string name="btn_stop">Stopp</string>
     <string name="hero_title_recording">Aufnahme aktiv (%1$s)</string>
     <string name="hero_title_ready">Bereit für Anrufaufnahmen</string>
+    <string name="hero_title_install_shizuku">Shizuku für Modem-Audio installieren</string>
     <string name="hero_title_start_shizuku">Shizuku für Modem-Audio starten</string>
     <string name="hero_subtitle">Mit Honor-Anrufliste (@) verbunden • Sounds/CallRecord • %1$d Aufnahmen</string>
     <string name="btn_grant_shizuku">Shizuku erlauben</string>
+    <string name="btn_install_shizuku">Shizuku installieren</string>
     <string name="btn_open_shizuku">Shizuku öffnen</string>
 
     <string name="storage_title">Zugriff auf Sounds/CallRecord</string>
@@ -32,6 +35,9 @@
     <string name="overlay_perm_subtitle">Erforderlich für die schwebende Honor-Aufnahmekapsel im Anruf.</string>
     <string name="a11y_perm_title">Bedienungshilfen-Dienst</string>
     <string name="a11y_perm_subtitle">Sichert zuverlässige Hintergrund-Aufnahme und erkennt VoIP-Anrufe.</string>
+    <string name="notif_listener_label">Anruf-Rekorder (VoIP &amp; Anrufername)</string>
+    <string name="notif_perm_title">Benachrichtigungszugriff (VoIP)</string>
+    <string name="notif_perm_subtitle">Erkennt WhatsApp/Viber/Telegram-Anrufe &amp; Namen ohne Bedienungshilfen (sicher für Banking-Apps).</string>
     <string name="btn_allow">Erlauben</string>
 
     <string name="setting_auto_record_title">Anrufe automatisch aufnehmen</string>
@@ -40,6 +46,19 @@
     <string name="setting_overlay_sub">Schwebende Kapsel mit Timer über dem Anrufbildschirm</string>
     <string name="setting_voip_title">App-Anrufe (VoIP)</string>
     <string name="setting_voip_sub">Ausgewählte Messenger-Anrufe automatisch aufnehmen</string>
+    <string name="setting_shizuku_title">Shizuku-Dienst</string>
+    <string name="setting_shizuku_play">Nicht installiert • Öffnet Google Play</string>
+    <string name="setting_shizuku_github">Nicht installiert • Öffnet GitHub</string>
+    <string name="setting_shizuku_installed">Installiert • Tippen zum Öffnen</string>
+    <string name="setting_update_title">Nach Updates suchen</string>
+    <string name="setting_update_sub_idle">Version v%1$s • GitHub Releases</string>
+    <string name="setting_update_checking">Prüfe GitHub…</string>
+    <string name="setting_update_uptodate">Aktuell (v%1$s)</string>
+    <string name="setting_update_available">Update verfügbar: v%1$s</string>
+    <string name="setting_update_downloading">Lade Update herunter… %1$d%%</string>
+    <string name="setting_update_error">Update-Prüfung fehlgeschlagen</string>
+    <string name="btn_update_install">Update</string>
+    <string name="btn_update_check">Prüfen</string>
 
     <string name="section_recordings">Aufgenommene Anrufe</string>
     <string name="search_placeholder">Nach Name oder Nummer suchen…</string>
@@ -64,4 +83,82 @@
     <string name="notif_error">Aufnahmefehler: %1$s</string>
     <string name="notif_saved">In Sounds/CallRecord gespeichert</string>
     <string name="overlay_record">Rec</string>
+
+    <string name="badge_standard_ready">BEREIT • STANDARD-AUDIO</string>
+    <string name="hd_promo_title">Kristallklares HD-Anrufer-Audio? (2 Min. Setup)</string>
+    <string name="hd_promo_sub">Anrufe werden bereits aufgenommen. Öffne die 3-Schritte-MagicOS-Anleitung für direktes Modem-Audio.</string>
+    <string name="hd_promo_btn_guide">HD-Anleitung</string>
+    <string name="setup_banner_title">Grundberechtigungen abschließen</string>
+    <string name="setup_banner_sub">Tippen, um den geführten Einrichtungsassistenten zu öffnen.</string>
+    <string name="setting_wizard_title">Einrichtungsassistent</string>
+    <string name="setting_wizard_sub">Berechtigungen prüfen oder 4-Schritte-Setup öffnen</string>
+    <string name="btn_wizard_open">Öffnen</string>
+    <string name="btn_shizuku_guide">HD-Guide</string>
+
+    <string name="wiz_step_counter">Schritt %1$d von 4</string>
+    <string name="wiz_skip">Vorerst überspringen</string>
+    <string name="wiz_step1_title">Anruf- &amp; Mikrofonzugriff</string>
+    <string name="wiz_step1_desc">Tippe unten und bestätige mit „Zulassen“, damit Anrufe, Kontaktnamen und Ton aufgenommen werden können.</string>
+    <string name="wiz_step1_item_mic">Mikrofon &amp; Telefonstatus</string>
+    <string name="wiz_step1_item_contacts">Anrufliste &amp; Kontaktnamen</string>
+    <string name="wiz_step1_item_notif">Aufnahme-Benachrichtigung</string>
+    <string name="wiz_step1_btn">Grundberechtigungen erlauben</string>
+    <string name="wiz_step1_btn_settings">App-Berechtigungen öffnen</string>
+
+    <string name="wiz_step2_title">Hintergrund-Schutz (Akku)</string>
+    <string name="wiz_step2_desc">Verhindert, dass MagicOS die Aufnahme im Gespräch beendet. Ein Tippen öffnet ein kurzes System-Popup.</string>
+    <string name="wiz_step2_btn">Hintergrundbetrieb erlauben</string>
+
+    <string name="wiz_step3_title">Anrufliste &amp; Schwebende Kapsel</string>
+    <string name="wiz_step3_desc">Öffnet direkt den Schalter für Anruf-Rekorder (kein Suchen in 150 Apps). Schalter aktivieren und Zurück tippen.</string>
+    <string name="wiz_step3_item_files">Direkt in Sounds/CallRecord speichern</string>
+    <string name="wiz_step3_item_overlay">Schwebende Honor-Kapsel im Anruf</string>
+    <string name="wiz_step3_btn_files">1. Zugriff auf Sounds/CallRecord</string>
+    <string name="wiz_step3_btn_overlay">2. Einblenden über Apps erlauben</string>
+    <string name="wiz_step3_skip_overlay">Ohne schwebende Taste fortfahren</string>
+
+    <string name="wiz_step4_title">WhatsApp, Viber &amp; VoIP-Anrufe</string>
+    <string name="wiz_step4_desc">Erkennt VoIP-Anrufe &amp; Namen per Benachrichtigung — 100 % sicher für Banking-Apps (keine Bedienungshilfen nötig).</string>
+    <string name="wiz_restricted_badge">ANDROID 13+ HINWEIS</string>
+    <string name="wiz_restricted_title">Schalter ausgegraut („Eingeschränkte Einstellung“)?</string>
+    <string name="wiz_restricted_steps">1. Unten auf „Eingeschränkte Einstellungen freigeben“ tippen\n2. Oben rechts auf die 3 Punkte (⋮) tippen\n3. „Eingeschränkte Einstellungen zulassen“ wählen</string>
+    <string name="wiz_restricted_mock_menu">Eingeschränkte Einstellungen zulassen</string>
+    <string name="wiz_restricted_btn">1. Eingeschränkte Einstellungen freigeben (⋮)</string>
+    <string name="wiz_step4_btn">VoIP-Benachrichtigungszugriff aktivieren</string>
+    <string name="wiz_step4_skip">Fertigstellen (Normale Anrufe sofort aufnehmen)</string>
+
+    <string name="shz_guide_header">HD-Modem-Audio • MagicOS-Guide</string>
+    <string name="shz_guide_slide_counter">Schritt %1$d von 3</string>
+    <string name="shz_slide1_title">1. Shizuku &amp; Entwickleroptionen</string>
+    <string name="shz_slide1_path">Einstellungen  →  Über das Telefon  →  7× Build-Nummer</string>
+    <string name="shz_slide1_body">Installiere zuerst Shizuku. Tippe dann unter „Über das Telefon“ 7-mal schnell auf „Build-Nummer“, bis die Entwickleroptionen aktiv sind.</string>
+    <string name="shz_slide1_installed">Shizuku ist installiert</string>
+    <string name="shz_slide1_btn_about">„Über das Telefon“ öffnen</string>
+
+    <string name="shz_slide2_title">2. Kabelloses Debugging &amp; Code</string>
+    <string name="shz_slide2_path">System &amp; Updates  →  Entwickleroptionen  →  Kabelloses Debugging  →  Mit Code koppeln</string>
+    <string name="shz_slide2_body">Mit WLAN verbinden (nur zum Koppeln). „Kabelloses Debugging“ einschalten, drauftippen und „Gerät über Kopplungscode koppeln“ wählen.</string>
+    <string name="shz_slide2_legacy_note">Ältere Huawei / Android 10 ohne kabelloses Debugging: Shizuku einmalig per USB am PC starten.</string>
+    <string name="shz_slide2_btn_dev">Entwickleroptionen öffnen</string>
+
+    <string name="shz_slide3_title">3. Koppeln &amp; HD-Audio starten</string>
+    <string name="shz_slide3_path">Shizuku  →  Pairing (6-stelliger Code)  →  Start  →  HD-Zugriff erlauben</string>
+    <string name="shz_slide3_body">In Shizuku auf Pairing tippen, den 6-stelligen Code in die Shizuku-Benachrichtigung eingeben und Start drücken. Danach hier Zugriff erlauben!</string>
+    <string name="shz_slide3_ready">HD-Modem-Audio ist aktiv!</string>
+    <string name="shz_btn_next">Weiter</string>
+    <string name="shz_btn_back">Zurück</string>
+    <string name="shz_btn_done">Fertig</string>
+
+    <string name="snackbar_deleted_one">Aufnahme gelöscht</string>
+    <string name="snackbar_deleted_many">%1$d Aufnahmen gelöscht</string>
+    <string name="btn_undo">Rückgängig</string>
+    <string name="multiselect_count">%1$d ausgewählt</string>
+    <string name="btn_select_day">Tag wählen</string>
+    <string name="btn_deselect_day">Aufheben</string>
+    <string name="cd_select_all">Alle auswählen</string>
+    <string name="cd_skip_back">10 Sek. zurück</string>
+    <string name="cd_skip_forward">10 Sek. vor</string>
+    <string name="badge_gsm">GSM</string>
+    <string name="badge_hd">HD</string>
+    <string name="badge_mic">MIC</string>
 </resources>

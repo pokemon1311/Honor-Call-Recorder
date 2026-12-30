@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Intent
 import android.telephony.TelephonyManager
 import android.util.Log
+import com.honor.callrecorder.shizuku.ShizukuBridge
 
 class PhoneStateReceiver : BroadcastReceiver() {
 
@@ -24,8 +25,13 @@ class PhoneStateReceiver : BroadcastReceiver() {
             lastNumber = incomingNumber
         }
 
+        // Never log phone numbers (PII)
         Log.d(TAG, "Phone state changed: $stateStr")
         when (stateStr) {
+            TelephonyManager.EXTRA_STATE_RINGING -> {
+                // Pre-warm Shizuku UserService while phone is ringing so recording starts immediately on answer
+                ShizukuBridge.preWarm()
+            }
             TelephonyManager.EXTRA_STATE_OFFHOOK -> {
                 CallRecorderForegroundService.startForCall(context, lastNumber)
             }

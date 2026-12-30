@@ -7,10 +7,17 @@ import android.net.Uri
 import android.os.Environment
 import android.provider.CallLog
 import android.provider.ContactsContract
+import android.provider.MediaStore
 import java.io.File
+import java.io.FileInputStream
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+
+enum class AudioQualityBadge {
+    HD,
+    MIC
+}
 
 data class CallRecordingItem(
     val file: File,
@@ -25,11 +32,24 @@ data class CallRecordingItem(
     val lastModified: Long,
     val sizeBytes: Long,
     val isVoip: Boolean,
+    val voipAppName: String?,
+    val audioQuality: AudioQualityBadge,
     val isCallLogLinked: Boolean
+)
+
+data class ParsedRecordingStem(
+    val displayName: String,
+    val phoneNumber: String,
+    val isCallLogLinked: Boolean,
+    val isVoip: Boolean,
+    val voipAppName: String? = null
 )
 
 object RecordingRepository {
 
+    private const val DURATION_CACHE_PREFS = "honor_duration_cache"
+    private const val QUALITY_META_PREFS = "honor_audio_quality_meta"
+    private const val CONTACT_CACHE_PREFS = "honor_contact_lookup_cache"
     private val voipPrefixes = listOf("WhatsApp", "Viber", "Telegram", "Messenger", "Instagram", "Signal", "VoIP")
 
     fun getHonorCallRecordDir(): File {
@@ -40,6 +60,156 @@ object RecordingRepository {
         return dir
     }
 
+    fun sanitizePhoneNumber(rawNumber: String?): String =
+        rawNumber?.trim()?.replace(Regex("[^+0-9]"), "").orEmpty()
+
+    /**
+     * Generates hierarchical suffix keys (10 -> 9 -> 8 -> 7 -> 6 digits) after stripping
+     * international '00' prefix and national trunk '0' prefix.
+     * Ensures local contacts like '061 234 56' / '079 861 59 07' match international
+     * caller IDs like '+3876123456' / '+41798615907' without collisions.
+     */
+    fun phoneMatchKeys(rawNumber: String?): List<String> {
+        if (rawNumber.isNullOrBlank()) return emptyList()
+        var digits = rawNumber.replace(Regex("[^0-9]"), "")
+        if (digits.startsWith("00") && digits.length > 6) {
+            digits = digits.drop(2)
+        } else if (digits.startsWith("0") && digits.length >= 7) {
+            digits = digits.drop(1)
+        }
+        if (digits.length < 6) return emptyList()
+        val keys = ArrayList<String>(5)
+        for (len in intArrayOf(10, 9, 8, 7, 6)) {
+            if (digits.length >= len) {
+                keys.add(digits.takeLast(len))
+            }
+        }
+        return keys
+    }
+
+    /**
+     * Records whether a file was captured with Shizuku HD (modem VOICE_CALL / internal AudioPlaybackCapture)
+     * or standard FallbackMicRecorder so the list badge is 100% accurate.
+     */
+    fun recordAudioQuality(context: Context, fileName: String, isHd: Boolean) {
+        try {
+            context.getSharedPreferences(QUALITY_META_PREFS, Context.MODE_PRIVATE)
+                .edit()
+                .putString(fileName, if (isHd) "HD" else "MIC")
+                .apply()
+        } catch (_: Throwable) {
+        }
+    }
+
+    /**
+     * Sanitizes contact / caller names for FAT32/F2FS & Honor CallRecordUtils compatibility:
+     * strips path separators, control chars, '@' and '_' (which Honor uses as field delimiters),
+     * collapses whitespace, and truncates safely by Unicode code points so emojis are never split.
+     */
+    fun sanitizeContactName(rawName: String?, maxCodePoints: Int = 32): String {
+        if (rawName.isNullOrBlank()) return ""
+        val cleaned = rawName
+            .replace(Regex("[\\p{Cntrl}\\\\/:*?\"<>|@_]"), " ")
+            .replace(Regex("\\s+"), " ")
+            .trim()
+            .trimEnd('.')
+            .trim()
+        if (cleaned.isEmpty()) return ""
+        val cpCount = cleaned.codePointCount(0, cleaned.length)
+        return if (cpCount <= maxCodePoints) {
+            cleaned
+        } else {
+            val endIdx = cleaned.offsetByCodePoints(0, maxCodePoints)
+            cleaned.substring(0, endIdx).trim()
+        }
+    }
+
+    fun formatHonorBaseName(contactName: String?, rawNumber: String?, timestamp: String): String {
+        val cleanNumber = sanitizePhoneNumber(rawNumber)
+        val safeContact = sanitizeContactName(contactName)
+        return when {
+            safeContact.isNotEmpty() && cleanNumber.isNotEmpty() -> "${safeContact}@${cleanNumber}_${timestamp}"
+            cleanNumber.isNotEmpty() -> "${cleanNumber}_${timestamp}"
+            else -> "unknown_${timestamp}"
+        }
+    }
+
+    fun formatVoipBaseName(appLabel: String, callerName: String, timestamp: String, defaultTag: String = "Poziv"): String {
+        val safeApp = sanitizeContactName(appLabel, maxCodePoints = 20).replace(" ", "").ifBlank { "VoIP" }
+        val safeCaller = sanitizeContactName(callerName, maxCodePoints = 32)
+        return if (safeCaller.isNotBlank()) {
+            "${safeApp}_${safeCaller}_${timestamp}"
+        } else {
+            "${safeApp}_${defaultTag}_${timestamp}"
+        }
+    }
+
+    private fun extractPhoneSegmentIfValid(segment: String): String? {
+        val trimmed = segment.trim()
+        if (trimmed.isEmpty()) return null
+        // Exclude 14-digit yyyyMMddHHmmss timestamps and 8-digit yyyyMMdd dates starting with 20
+        if (trimmed.matches(Regex("^20\\d{12}$")) || trimmed.matches(Regex("^20\\d{6}$"))) {
+            return null
+        }
+        val compact = trimmed.replace(Regex("[\\s\\-().]"), "")
+        return if (compact.matches(Regex("^\\+?[0-9]{5,16}$"))) compact else null
+    }
+
+    fun parseRecordingStem(stem: String): ParsedRecordingStem {
+        var displayName = stem
+        var phoneNumber = ""
+        var isCallLogLinked = false
+
+        if (stem.contains("@")) {
+            val atIdx = stem.lastIndexOf('@')
+            displayName = stem.substring(0, atIdx).ifBlank { "" }
+            val afterAt = stem.substring(atIdx + 1)
+            val rawNumPart = afterAt.substringBefore("_")
+            phoneNumber = extractPhoneSegmentIfValid(rawNumPart) ?: sanitizePhoneNumber(rawNumPart)
+            isCallLogLinked = true
+        } else {
+            val parts = stem.split("_")
+            val firstAsPhone = if (parts.size >= 2) extractPhoneSegmentIfValid(parts[0]) else null
+            if (firstAsPhone != null) {
+                displayName = firstAsPhone
+                phoneNumber = firstAsPhone
+                isCallLogLinked = true
+            } else if (parts.size >= 3) {
+                // Handle 2-part trailing timestamps (e.g. Name_+38761123456_20240512_143022) or 1-part (Name_+38761123456_20240512143022)
+                val hasSplitDateAndTime = parts.size >= 4 &&
+                    parts[parts.size - 2].matches(Regex("^20\\d{6}$")) &&
+                    parts[parts.size - 1].matches(Regex("^\\d{6}$"))
+                val metaTailCount = if (hasSplitDateAndTime) 2 else 1
+                val candidateIdx = parts.size - 1 - metaTailCount
+                val secondLast = if (candidateIdx >= 1) parts[candidateIdx] else ""
+                val candidatePhone = extractPhoneSegmentIfValid(secondLast)
+
+                if (candidatePhone != null) {
+                    displayName = parts.subList(0, candidateIdx).joinToString(" ").ifBlank { candidatePhone }
+                    phoneNumber = candidatePhone
+                } else if (secondLast.equals("Poziv", ignoreCase = true) || secondLast.equals("Snimak", ignoreCase = true)) {
+                    displayName = parts.subList(0, candidateIdx).joinToString(" ").ifBlank { parts[0] }
+                } else {
+                    // VoIP recording with caller name: e.g. "WhatsApp_Sarah Jenkins_20261230150000"
+                    displayName = parts.dropLast(metaTailCount).joinToString(" • ").ifBlank { parts[0] }
+                }
+            } else if (parts.size == 2) {
+                displayName = parts[0]
+            }
+        }
+
+        val matchedVoipApp = voipPrefixes.firstOrNull {
+            displayName.startsWith(it, ignoreCase = true) || stem.startsWith(it, ignoreCase = true)
+        }
+        return ParsedRecordingStem(
+            displayName = displayName,
+            phoneNumber = phoneNumber,
+            isCallLogLinked = isCallLogLinked,
+            isVoip = matchedVoipApp != null,
+            voipAppName = matchedVoipApp
+        )
+    }
+
     /**
      * Exact Honor/Huawei HnContacts CallRecord filename format:
      *   ContactName@+15550199_yyyyMMddHHmmss.m4a
@@ -48,38 +218,26 @@ object RecordingRepository {
      */
     fun buildOutputFile(context: Context, rawNumber: String?): File {
         val dir = getHonorCallRecordDir()
-        val cleanNumber = rawNumber?.trim()?.replace(Regex("[^+0-9]"), "").orEmpty()
+        val cleanNumber = sanitizePhoneNumber(rawNumber)
         val contactName = if (cleanNumber.isNotEmpty()) resolveCallerName(context, cleanNumber) else null
         val timestamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date())
-
-        val safeContact = contactName
-            ?.replace(Regex("[\\\\/:*?\"<>|@_]"), " ")
-            ?.replace(Regex("\\s+"), " ")
-            ?.trim()
-            ?.take(32)
-            .orEmpty()
-
-        val baseName = when {
-            safeContact.isNotEmpty() && cleanNumber.isNotEmpty() -> "${safeContact}@${cleanNumber}_${timestamp}"
-            cleanNumber.isNotEmpty() -> "${cleanNumber}_${timestamp}"
-            else -> "unknown_${timestamp}"
-        }
+        val baseName = formatHonorBaseName(contactName, cleanNumber, timestamp)
         return File(dir, "$baseName.m4a")
     }
 
-    fun buildVoipOutputFile(appLabel: String): File {
+    fun buildVoipOutputFile(appLabel: String, callerName: String = ""): File {
         val dir = getHonorCallRecordDir()
-        val safeApp = appLabel.replace(Regex("[\\\\/:*?\"<>|@_]"), "").trim().ifBlank { "VoIP" }
         val timestamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date())
-        return File(dir, "${safeApp}_Poziv_${timestamp}.m4a")
+        val baseName = formatVoipBaseName(appLabel, callerName, timestamp, defaultTag = "Poziv")
+        return File(dir, "$baseName.m4a")
     }
 
-    fun buildInternalOutputFile(label: String?): File {
+    fun buildInternalOutputFile(label: String?, callerName: String = ""): File {
         val dir = getHonorCallRecordDir()
-        val safeLabel = label?.replace(Regex("[\\\\/:*?\"<>|@_]"), " ")?.trim().orEmpty()
         val timestamp = SimpleDateFormat("yyyyMMddHHmmss", Locale.US).format(Date())
-        val prefix = if (safeLabel.isNotEmpty()) safeLabel else "Zvuk"
-        return File(dir, "${prefix}_Snimak_${timestamp}.wav")
+        val prefix = sanitizeContactName(label, maxCodePoints = 20).ifBlank { "Zvuk" }
+        val baseName = formatVoipBaseName(prefix, callerName, timestamp, defaultTag = "Snimak")
+        return File(dir, "$baseName.wav")
     }
 
     fun syncLegacyFilesToHonorCallLog(context: Context): Int {
@@ -103,10 +261,6 @@ object RecordingRepository {
         return migrated
     }
 
-    /**
-     * Resolves the caller name directly from Honor/Huawei Contacts (ContactsContract)
-     * and falls back to Honor/Huawei Call Log cached caller name (CallLog.Calls.CACHED_NAME).
-     */
     fun resolveCallerName(context: Context, phoneNumber: String): String? {
         val fromContacts = lookupContactName(context, phoneNumber)
         if (!fromContacts.isNullOrBlank()) return fromContacts
@@ -114,30 +268,40 @@ object RecordingRepository {
     }
 
     fun lookupContactName(context: Context, phoneNumber: String): String? {
-        return try {
-            val uri = Uri.withAppendedPath(
-                ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
-                Uri.encode(phoneNumber)
-            )
-            context.contentResolver.query(
-                uri,
-                arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
-                null,
-                null,
-                null
-            )?.use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0)?.takeIf { it.isNotBlank() } else null
+        val candidates = buildList {
+            add(phoneNumber)
+            if (phoneNumber.startsWith("00") && phoneNumber.length > 4) {
+                add("+" + phoneNumber.drop(2))
+            } else if (phoneNumber.startsWith("+") && phoneNumber.length > 3) {
+                add("00" + phoneNumber.drop(1))
             }
-        } catch (_: Throwable) {
-            null
         }
+        for (candidate in candidates) {
+            try {
+                val uri = Uri.withAppendedPath(
+                    ContactsContract.PhoneLookup.CONTENT_FILTER_URI,
+                    Uri.encode(candidate)
+                )
+                val found = context.contentResolver.query(
+                    uri,
+                    arrayOf(ContactsContract.PhoneLookup.DISPLAY_NAME),
+                    null,
+                    null,
+                    null
+                )?.use { cursor ->
+                    if (cursor.moveToFirst()) cursor.getString(0)?.trim()?.takeIf { it.isNotBlank() } else null
+                }
+                if (!found.isNullOrBlank()) return found
+            } catch (_: Throwable) {
+            }
+        }
+        return null
     }
 
     private fun lookupCallLogCachedName(context: Context, phoneNumber: String): String? {
         return try {
-            val digits = phoneNumber.replace(Regex("[^0-9]"), "")
-            val tail = if (digits.length > 7) digits.takeLast(7) else digits
-            if (tail.isBlank()) return null
+            val keys = phoneMatchKeys(phoneNumber)
+            val tail = keys.lastOrNull() ?: return null
             context.contentResolver.query(
                 CallLog.Calls.CONTENT_URI,
                 arrayOf(CallLog.Calls.CACHED_NAME, CallLog.Calls.NUMBER),
@@ -146,7 +310,7 @@ object RecordingRepository {
                 "${CallLog.Calls.DATE} DESC"
             )?.use { cursor ->
                 while (cursor.moveToNext()) {
-                    val cached = cursor.getString(0)
+                    val cached = cursor.getString(0)?.trim()
                     if (!cached.isNullOrBlank()) return cached
                 }
                 null
@@ -154,6 +318,92 @@ object RecordingRepository {
         } catch (_: Throwable) {
             null
         }
+    }
+
+    /**
+     * Multi-key bulk contact index (10/9/8/7/6 digits) combining ContactsContract.Phone AND CallLog.Calls.
+     */
+    private fun loadBulkContactsMap(context: Context): Map<String, String> {
+        val map = HashMap<String, String>(1024)
+        try {
+            context.contentResolver.query(
+                ContactsContract.CommonDataKinds.Phone.CONTENT_URI,
+                arrayOf(
+                    ContactsContract.CommonDataKinds.Phone.NUMBER,
+                    ContactsContract.CommonDataKinds.Phone.DISPLAY_NAME,
+                    ContactsContract.CommonDataKinds.Phone.NORMALIZED_NUMBER
+                ),
+                null,
+                null,
+                null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val rawNum = c.getString(0)
+                    val name = c.getString(1)?.trim() ?: continue
+                    val normNum = c.getString(2)
+                    if (name.isEmpty()) continue
+                    for (key in phoneMatchKeys(rawNum)) {
+                        map.putIfAbsent(key, name)
+                    }
+                    for (key in phoneMatchKeys(normNum)) {
+                        map.putIfAbsent(key, name)
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+
+        // Also harvest cached contact names from CallLog (fast fallback on EMUI/HarmonyOS SIM/cloud contacts)
+        try {
+            context.contentResolver.query(
+                CallLog.Calls.CONTENT_URI,
+                arrayOf(CallLog.Calls.NUMBER, CallLog.Calls.CACHED_NAME),
+                "${CallLog.Calls.CACHED_NAME} IS NOT NULL AND ${CallLog.Calls.CACHED_NAME} != ''",
+                null,
+                "${CallLog.Calls.DATE} DESC"
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val rawNum = c.getString(0) ?: continue
+                    val cachedName = c.getString(1)?.trim() ?: continue
+                    if (cachedName.isEmpty()) continue
+                    for (key in phoneMatchKeys(rawNum)) {
+                        map.putIfAbsent(key, cachedName)
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        return map
+    }
+
+    /**
+     * Bulk-loads cached audio durations from MediaStore in ONE single SQL query (~15ms)
+     * instead of opening 2,000+ MediaMetadataRetriever file descriptors!
+     */
+    private fun loadBulkMediaStoreDurations(context: Context): Map<String, Long> {
+        val map = HashMap<String, Long>(1024)
+        try {
+            context.contentResolver.query(
+                MediaStore.Audio.Media.EXTERNAL_CONTENT_URI,
+                arrayOf(
+                    MediaStore.Audio.Media.DISPLAY_NAME,
+                    MediaStore.Audio.Media.DURATION
+                ),
+                "${MediaStore.Audio.Media.DURATION} > 0",
+                null,
+                null
+            )?.use { c ->
+                while (c.moveToNext()) {
+                    val name = c.getString(0) ?: continue
+                    val dur = c.getLong(1)
+                    if (dur > 0L) {
+                        map[name] = dur
+                    }
+                }
+            }
+        } catch (_: Throwable) {
+        }
+        return map
     }
 
     fun scanMediaFile(context: Context, file: File) {
@@ -175,6 +425,13 @@ object RecordingRepository {
         }
     }
 
+    /**
+     * Fast, scalable listing designed for folders with 2,000+ recordings (Huawei/Honor).
+     * Must be called from a background thread (Dispatchers.IO).
+     * - Tier 1: Bulk ContactsContract.Phone + CallLog.Calls multi-suffix map (10..6 digits).
+     * - Tier 2: Deduplicated per-unique-number PhoneLookup.CONTENT_FILTER_URI query (works on Huawei EMUI
+     *   even when EMUI privacy shield blocks unfiltered bulk contact dumps!).
+     */
     fun listRecordings(context: Context? = null): List<CallRecordingItem> {
         val dir = getHonorCallRecordDir()
         val files = dir.listFiles { f ->
@@ -187,64 +444,130 @@ object RecordingRepository {
                 )
         } ?: return emptyList()
 
+        val sortedFiles = files.sortedByDescending { it.lastModified() }
+
         val dateFmt = SimpleDateFormat("dd.MM.  HH:mm", Locale.getDefault())
         val timeFmt = SimpleDateFormat("HH:mm", Locale.getDefault())
         val dayKeyFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
         val dayShortFmt = SimpleDateFormat("dd.MM.", Locale.getDefault())
         val dayFullFmt = SimpleDateFormat("dd.MM.yyyy", Locale.getDefault())
 
-        val contactCache = HashMap<String, String?>()
+        val bulkContacts = if (context != null) loadBulkContactsMap(context) else emptyMap()
+        val mediaStoreDurations = if (context != null) loadBulkMediaStoreDurations(context) else emptyMap()
+        val durPrefs = context?.getSharedPreferences(DURATION_CACHE_PREFS, Context.MODE_PRIVATE)
+        val qualityPrefs = context?.getSharedPreferences(QUALITY_META_PREFS, Context.MODE_PRIVATE)
+        val contactPrefs = context?.getSharedPreferences(CONTACT_CACHE_PREFS, Context.MODE_PRIVATE)
+        val durEditor = durPrefs?.edit()
+        val contactEditor = contactPrefs?.edit()
+        var durPrefsDirty = false
+        var contactPrefsDirty = false
+        var directProbesRemaining = 25
 
-        return files
-            .sortedByDescending { it.lastModified() }
-            .map { file ->
-                val duration = extractDurationMs(file)
-                val stem = file.nameWithoutExtension
+        // Per-pass memoization for PhoneLookup fallback (avoids repeating IPC for 2,000 calls from same 100 numbers)
+        val phoneLookupSessionCache = HashMap<String, String?>()
+        var livePhoneLookupsRemaining = 180
 
-                var displayName = stem
-                var phoneNumber = ""
-                var isCallLogLinked = false
+        val items = ArrayList<CallRecordingItem>(sortedFiles.size)
 
-                if (stem.contains("@")) {
-                    val atIdx = stem.lastIndexOf('@')
-                    displayName = stem.substring(0, atIdx).ifBlank { "" }
-                    val afterAt = stem.substring(atIdx + 1)
-                    phoneNumber = afterAt.substringBefore("_")
-                    isCallLogLinked = true
+        for (file in sortedFiles) {
+            val fileLen = file.length()
+            val cacheKey = "${file.name}_$fileLen"
+
+            var duration = durPrefs?.getLong(cacheKey, -1L) ?: -1L
+            if (duration < 0L) {
+                val msDur = mediaStoreDurations[file.name] ?: -1L
+                if (msDur > 0L) {
+                    duration = msDur
+                    durEditor?.putLong(cacheKey, duration)
+                    durPrefsDirty = true
+                } else if (file.extension.equals("wav", ignoreCase = true)) {
+                    duration = extractWavDurationMs(file)
+                    if (duration > 0L) {
+                        durEditor?.putLong(cacheKey, duration)
+                        durPrefsDirty = true
+                    }
+                } else if (directProbesRemaining > 0) {
+                    directProbesRemaining--
+                    duration = extractDurationMsViaFd(file)
+                    durEditor?.putLong(cacheKey, duration)
+                    durPrefsDirty = true
                 } else {
-                    val parts = stem.split("_")
-                    if (parts.size >= 2 && parts[0].matches(Regex("^[+0-9]{5,}$"))) {
-                        displayName = parts[0]
-                        phoneNumber = parts[0]
-                        isCallLogLinked = true
-                    } else if (parts.size >= 3) {
-                        displayName = parts.dropLast(2).joinToString(" ").ifBlank { parts[0] }
-                        phoneNumber = parts[parts.size - 2].takeIf { it.matches(Regex("^[+0-9]{5,}$")) }.orEmpty()
-                    } else if (parts.size == 2) {
-                        displayName = parts[0]
+                    duration = (fileLen * 1000L / 16000L).coerceAtLeast(1000L)
+                }
+            }
+            if (duration < 0L) duration = 0L
+
+            val stem = file.nameWithoutExtension
+            val parsed = parseRecordingStem(stem)
+            var displayName = parsed.displayName
+            val phoneNumber = parsed.phoneNumber
+            val isCallLogLinked = parsed.isCallLogLinked
+
+            if (phoneNumber.isNotBlank()) {
+                var resolvedName: String? = null
+
+                // 1) Try bulk Contacts + CallLog suffix index (most-specific 10-digit down to 6-digit)
+                if (bulkContacts.isNotEmpty()) {
+                    for (key in phoneMatchKeys(phoneNumber)) {
+                        val hit = bulkContacts[key]
+                        if (!hit.isNullOrBlank()) {
+                            resolvedName = hit
+                            break
+                        }
                     }
                 }
 
-                // Always enrich with live contact name from Honor/Huawei Contacts & Call Log
-                if (context != null && phoneNumber.isNotBlank()) {
-                    val resolved = contactCache.getOrPut(phoneNumber) {
-                        resolveCallerName(context, phoneNumber)
+                // 2) Fallback to native ContactsContract.PhoneLookup per unique number (defeats EMUI bulk-query block)
+                if (resolvedName.isNullOrBlank() && context != null) {
+                    val normKey = sanitizePhoneNumber(phoneNumber)
+                    if (phoneLookupSessionCache.containsKey(normKey)) {
+                        resolvedName = phoneLookupSessionCache[normKey]
+                    } else {
+                        val persisted = contactPrefs?.getString(normKey, null)
+                        if (!persisted.isNullOrBlank()) {
+                            resolvedName = persisted
+                            phoneLookupSessionCache[normKey] = persisted
+                        } else if (livePhoneLookupsRemaining > 0) {
+                            livePhoneLookupsRemaining--
+                            val lookedUp = lookupContactName(context, phoneNumber)
+                            phoneLookupSessionCache[normKey] = lookedUp
+                            if (!lookedUp.isNullOrBlank()) {
+                                resolvedName = lookedUp
+                                contactEditor?.putString(normKey, lookedUp)
+                                contactPrefsDirty = true
+                            }
+                        }
                     }
-                    if (!resolved.isNullOrBlank()) {
-                        displayName = resolved
-                    }
                 }
 
-                if (displayName.isBlank()) {
-                    displayName = phoneNumber.ifBlank { stem }
+                if (!resolvedName.isNullOrBlank()) {
+                    displayName = resolvedName
                 }
+            }
 
-                val isVoip = voipPrefixes.any {
-                    displayName.startsWith(it, ignoreCase = true) || stem.startsWith(it, ignoreCase = true)
-                }
+            if (displayName.isBlank()) {
+                displayName = phoneNumber.ifBlank { stem }
+            }
 
-                val modifiedDate = Date(file.lastModified())
+            val matchedVoipApp = parsed.voipAppName ?: voipPrefixes.firstOrNull {
+                displayName.startsWith(it, ignoreCase = true)
+            }
+            val isVoip = parsed.isVoip || matchedVoipApp != null
 
+            val savedQuality = qualityPrefs?.getString(file.name, null)
+            val audioQuality = when {
+                savedQuality == "MIC" -> AudioQualityBadge.MIC
+                savedQuality == "HD" -> AudioQualityBadge.HD
+                file.extension.equals("wav", ignoreCase = true) -> AudioQualityBadge.HD
+                file.extension.equals("amr", ignoreCase = true) -> AudioQualityBadge.HD
+                stem.contains("@") -> AudioQualityBadge.HD
+                isVoip -> AudioQualityBadge.MIC
+                else -> AudioQualityBadge.HD
+            }
+
+            val modifiedDate = Date(file.lastModified())
+
+            items.add(
                 CallRecordingItem(
                     file = file,
                     displayName = displayName,
@@ -256,22 +579,32 @@ object RecordingRepository {
                     dayFullLabel = dayFullFmt.format(modifiedDate),
                     durationMs = duration,
                     lastModified = file.lastModified(),
-                    sizeBytes = file.length(),
+                    sizeBytes = fileLen,
                     isVoip = isVoip,
+                    voipAppName = matchedVoipApp,
+                    audioQuality = audioQuality,
                     isCallLogLinked = isCallLogLinked
                 )
-            }
+            )
+        }
+
+        if (durPrefsDirty) {
+            durEditor?.apply()
+        }
+        if (contactPrefsDirty) {
+            contactEditor?.apply()
+        }
+
+        return items
     }
 
-    private fun extractDurationMs(file: File): Long {
-        if (file.extension.equals("wav", ignoreCase = true)) {
-            val wavMs = extractWavDurationMs(file)
-            if (wavMs > 0L) return wavMs
-        }
+    private fun extractDurationMsViaFd(file: File): Long {
         val retriever = MediaMetadataRetriever()
         return try {
-            retriever.setDataSource(file.absolutePath)
-            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            FileInputStream(file).use { fis ->
+                retriever.setDataSource(fis.fd)
+                retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)?.toLongOrNull() ?: 0L
+            }
         } catch (_: Throwable) {
             0L
         } finally {

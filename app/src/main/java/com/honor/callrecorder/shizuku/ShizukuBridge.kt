@@ -137,6 +137,22 @@ object ShizukuBridge {
         }
     }
 
+    /**
+     * Pre-warms the Shizuku UserService connection during RINGING so the privileged
+     * recorder process is already bound by the time the call transitions to OFFHOOK.
+     */
+    fun preWarm() {
+        try {
+            if (remoteService != null && remoteService!!.asBinder().pingBinder()) {
+                _status.value = ShizukuStatus.READY
+                return
+            }
+            refreshStatus()
+        } catch (t: Throwable) {
+            Log.w(TAG, "preWarm failed: ${t.javaClass.simpleName}")
+        }
+    }
+
     fun getService(): IRecorderService? {
         val svc = remoteService
         return if (svc != null && svc.asBinder().pingBinder()) svc else null

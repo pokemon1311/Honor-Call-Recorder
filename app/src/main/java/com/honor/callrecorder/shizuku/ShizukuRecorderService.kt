@@ -8,6 +8,7 @@ import android.media.MediaRecorder
 import android.os.Process
 import android.util.Log
 import com.honor.callrecorder.IRecorderService
+import com.honor.callrecorder.audio.AudioSourceOrder
 import java.io.File
 
 /**
@@ -71,25 +72,13 @@ class ShizukuRecorderService(private val hostContext: Context) : IRecorderServic
             val outFile = File(outputPath)
             outFile.parentFile?.mkdirs()
 
-            // Try native modem line (VOICE_CALL = 4) first, then VOICE_COMMUNICATION (7), then VOICE_RECOGNITION (6)
-            val sources = listOf(
-                MediaRecorder.AudioSource.VOICE_CALL to "VOICE_CALL",
-                MediaRecorder.AudioSource.VOICE_COMMUNICATION to "VOICE_COMMUNICATION",
-                MediaRecorder.AudioSource.VOICE_RECOGNITION to "VOICE_RECOGNITION",
-                MediaRecorder.AudioSource.MIC to "MIC"
-            ).let { defaults ->
-                if (preferredSource >= 0) {
-                    val pref = defaults.find { it.first == preferredSource }
-                    if (pref != null) listOf(pref) + defaults.filter { it.first != preferredSource } else defaults
-                } else defaults
-            }
+            val sources = AudioSourceOrder.resolvePrivilegedOrder(preferredSource)
 
             var lastErr = "Unknown error"
             val attribution = shellAttributionContext.attributionSource
             Log.i(
                 TAG,
-                "Recording attribution uid=${attribution.uid} package=${attribution.packageName} " +
-                    "pid=${attribution.pid} baseOpPackage=${hostContext.opPackageName}"
+                "Recording attribution uid=${attribution.uid} package=${attribution.packageName} pid=${attribution.pid}"
             )
             for ((sourceInt, sourceName) in sources) {
                 var mr: MediaRecorder? = null
@@ -109,7 +98,7 @@ class ShizukuRecorderService(private val hostContext: Context) : IRecorderServic
                     recorder = mr
                     recording = true
                     currentSourceName = sourceName
-                    Log.i(TAG, "Started privileged recording with $sourceName -> $outputPath")
+                    Log.i(TAG, "Started privileged recording with $sourceName")
                     return sourceName
                 } catch (t: Throwable) {
                     lastErr = "${t.javaClass.simpleName}: ${t.message}"
@@ -118,6 +107,9 @@ class ShizukuRecorderService(private val hostContext: Context) : IRecorderServic
                         mr?.reset()
                         mr?.release()
                     } catch (_: Throwable) {
+                    }
+                    if (outFile.exists() && outFile.length() == 0L) {
+                        outFile.delete()
                     }
                 }
             }
@@ -138,7 +130,7 @@ class ShizukuRecorderService(private val hostContext: Context) : IRecorderServic
                 val source = capture.start()
                 internalCapture = capture
                 currentSourceName = source
-                Log.i(TAG, "Started internal capture with $source -> $outputPath")
+                Log.i(TAG, "Started internal capture with $source")
                 source
             } catch (t: Throwable) {
                 val err = "${t.javaClass.simpleName}: ${t.message}"
@@ -146,6 +138,10 @@ class ShizukuRecorderService(private val hostContext: Context) : IRecorderServic
                 try {
                     capture.stop()
                 } catch (_: Throwable) {
+                }
+                val f = File(outputPath)
+                if (f.exists() && f.length() <= 44L) {
+                    f.delete()
                 }
                 currentSourceName = ""
                 "ERROR:$err"

@@ -1,5 +1,6 @@
 package com.honor.callrecorder.service
 
+import android.app.ForegroundServiceStartNotAllowedException
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -39,6 +40,13 @@ import rikka.shizuku.Shizuku
 import java.io.File
 import java.util.Locale
 
+sealed interface CallSession {
+    data object Idle : CallSession
+    data class Gsm(val phoneNumber: String) : CallSession
+    data class Voip(val appLabel: String, val callerName: String) : CallSession
+    data class Manual(val includeMic: Boolean) : CallSession
+}
+
 class CallRecorderForegroundService : Service() {
 
     companion object {
@@ -48,40 +56,74 @@ class CallRecorderForegroundService : Service() {
 
         const val ACTION_CALL_STARTED = "com.honor.callrecorder.ACTION_CALL_STARTED"
         const val ACTION_VOIP_CALL_STARTED = "com.honor.callrecorder.ACTION_VOIP_CALL_STARTED"
+        const val ACTION_VOIP_CALLER_UPDATED = "com.honor.callrecorder.ACTION_VOIP_CALLER_UPDATED"
         const val ACTION_CALL_ENDED = "com.honor.callrecorder.ACTION_CALL_ENDED"
         const val ACTION_TOGGLE_RECORDING = "com.honor.callrecorder.ACTION_TOGGLE_RECORDING"
         const val ACTION_STOP_RECORDING = "com.honor.callrecorder.ACTION_STOP_RECORDING"
         const val EXTRA_PHONE_NUMBER = "extra_phone_number"
         const val EXTRA_APP_LABEL = "extra_app_label"
+        const val EXTRA_CALLER_NAME = "extra_caller_name"
+
+        private fun startForegroundServiceSafely(context: Context, intent: Intent) {
+            try {
+                context.startForegroundService(intent)
+            } catch (e: Exception) {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S && e is ForegroundServiceStartNotAllowedException) {
+                    Log.e(TAG, "FGS start blocked by Android background policy: ${e.message}")
+                } else {
+                    Log.e(TAG, "Failed to start CallRecorderForegroundService: ${e.javaClass.simpleName}: ${e.message}")
+                }
+                RecordingStateHolder.update {
+                    it.copy(isRecording = false, lastError = "ERROR:${e.javaClass.simpleName}")
+                }
+            }
+        }
+
+        private fun startServiceSafely(context: Context, intent: Intent) {
+            try {
+                context.startService(intent)
+            } catch (e: Exception) {
+                Log.w(TAG, "startService ignored (${intent.action}): ${e.javaClass.simpleName}")
+            }
+        }
 
         fun startForCall(context: Context, number: String?) {
             val intent = Intent(context, CallRecorderForegroundService::class.java).apply {
                 action = ACTION_CALL_STARTED
                 putExtra(EXTRA_PHONE_NUMBER, number.orEmpty())
             }
-            context.startForegroundService(intent)
+            startForegroundServiceSafely(context, intent)
         }
 
-        fun startForVoipCall(context: Context, appLabel: String) {
+        fun startForVoipCall(context: Context, appLabel: String, callerName: String = "") {
             val intent = Intent(context, CallRecorderForegroundService::class.java).apply {
                 action = ACTION_VOIP_CALL_STARTED
                 putExtra(EXTRA_APP_LABEL, appLabel)
+                putExtra(EXTRA_CALLER_NAME, callerName)
             }
-            context.startForegroundService(intent)
+            startForegroundServiceSafely(context, intent)
+        }
+
+        fun updateVoipCallerName(context: Context, callerName: String) {
+            val intent = Intent(context, CallRecorderForegroundService::class.java).apply {
+                action = ACTION_VOIP_CALLER_UPDATED
+                putExtra(EXTRA_CALLER_NAME, callerName)
+            }
+            startServiceSafely(context, intent)
         }
 
         fun toggleManualRecording(context: Context) {
             val intent = Intent(context, CallRecorderForegroundService::class.java).apply {
                 action = ACTION_TOGGLE_RECORDING
             }
-            context.startForegroundService(intent)
+            startForegroundServiceSafely(context, intent)
         }
 
         fun notifyCallEnded(context: Context) {
             val intent = Intent(context, CallRecorderForegroundService::class.java).apply {
                 action = ACTION_CALL_ENDED
             }
-            context.startService(intent)
+            startServiceSafely(context, intent)
         }
     }
 
@@ -92,12 +134,8 @@ class CallRecorderForegroundService : Service() {
     private var overlayDot: View? = null
     private var overlayLabel: TextView? = null
 
+    private var session: CallSession = CallSession.Idle
     private var currentOutputFile: File? = null
-    private var currentPhoneNumber: String = ""
-    private var currentVoipLabel: String = ""
-    private var preferredAudioSource: Int = MediaRecorder.AudioSource.VOICE_CALL
-    private var internalMode: Boolean = false
-    private var internalIncludeMic: Boolean = true
     private var usingShizuku: Boolean = false
     private var isRecording: Boolean = false
     private var activeSource: String = ""
@@ -119,7 +157,7 @@ class CallRecorderForegroundService : Service() {
         createNotificationChannel()
     }
 
-    private fun startForegroundSafe(notification: Notification) {
+    private fun startForegroundSafe(notification: Notification): Boolean {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             try {
                 ServiceCompat.startForeground(
@@ -128,80 +166,129 @@ class CallRecorderForegroundService : Service() {
                     notification,
                     ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE
                 )
-                return
-            } catch (se: SecurityException) {
-                // Started from background BroadcastReceiver without TOP/Accessibility exemption:
-                // fall back to SPECIAL_USE (recording runs inside Shizuku uid=2000 process anyway).
-                Log.w(TAG, "MICROPHONE FGS not eligible from background, using SPECIAL_USE: ${se.message}")
-                ServiceCompat.startForeground(
-                    this,
-                    NOTIF_ID,
-                    notification,
-                    ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                )
-                return
+                return true
+            } catch (se: Exception) {
+                Log.w(TAG, "MICROPHONE FGS not eligible from background, falling back to SPECIAL_USE: ${se.javaClass.simpleName}")
+                return try {
+                    ServiceCompat.startForeground(
+                        this,
+                        NOTIF_ID,
+                        notification,
+                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                    )
+                    true
+                } catch (e2: Exception) {
+                    Log.e(TAG, "SPECIAL_USE FGS start failed: ${e2.javaClass.simpleName}: ${e2.message}")
+                    false
+                }
             }
         }
-        startForeground(NOTIF_ID, notification)
+        return try {
+            startForeground(NOTIF_ID, notification)
+            true
+        } catch (e: Exception) {
+            Log.e(TAG, "startForeground failed: ${e.javaClass.simpleName}: ${e.message}")
+            false
+        }
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        startForegroundSafe(buildNotification(getString(R.string.notif_ready)))
+        if (!startForegroundSafe(buildNotification(getString(R.string.notif_ready)))) {
+            RecordingStateHolder.update { it.copy(isRecording = false, lastError = "ERROR:FGS_BLOCKED") }
+            stopSelf()
+            return START_NOT_STICKY
+        }
 
         when (intent?.action) {
             ACTION_CALL_STARTED -> {
                 val num = intent.getStringExtra(EXTRA_PHONE_NUMBER).orEmpty()
-                if (num.isNotBlank()) currentPhoneNumber = num
-                currentVoipLabel = ""
-                preferredAudioSource = MediaRecorder.AudioSource.VOICE_CALL
-                internalMode = false
-                RecordingStateHolder.update { it.copy(isInCall = true, activePhoneNumber = currentPhoneNumber) }
+                val existing = session
+
+                // Ignore duplicate OFFHOOK (e.g. call waiting) when already in a GSM session
+                if (existing is CallSession.Gsm && isRecording) {
+                    if (existing.phoneNumber.isBlank() && num.isNotBlank()) {
+                        session = CallSession.Gsm(num)
+                    }
+                    return START_NOT_STICKY
+                }
+
+                // If a VoIP or Manual session was recording, cleanly finalize it before GSM takes over
+                if (isRecording) {
+                    stopRecordingInternal(resetSession = true)
+                }
+
+                session = CallSession.Gsm(num)
+                RecordingStateHolder.update { it.copy(isInCall = true, activePhoneNumber = num) }
                 ShizukuBridge.refreshStatus()
 
                 if (RecorderPrefs.isOverlayEnabled(this)) {
                     showOverlay()
                 }
                 if (RecorderPrefs.isAutoRecordEnabled(this) && !isRecording) {
-                    // Brief delay so telephony audio routing settles into IN_CALL mode
+                    // Faster start (250ms) when Shizuku was pre-warmed on RINGING; 550ms otherwise
+                    val delayMs = if (ShizukuBridge.getService() != null) 250L else 550L
                     mainHandler.postDelayed({
-                        if (RecordingStateHolder.state.value.isInCall && !isRecording) {
+                        if (session is CallSession.Gsm && !isRecording) {
                             startRecordingWhenReady(retriesLeft = 15)
                         }
-                    }, 600L)
+                    }, delayMs)
                 }
             }
 
             ACTION_VOIP_CALL_STARTED -> {
-                currentVoipLabel = intent.getStringExtra(EXTRA_APP_LABEL).orEmpty().ifBlank { "VoIP" }
-                currentPhoneNumber = ""
-                preferredAudioSource = MediaRecorder.AudioSource.VOICE_COMMUNICATION
-                internalMode = true
-                RecordingStateHolder.update { it.copy(isInCall = true, activePhoneNumber = currentVoipLabel) }
+                // Do not let a background VoIP notification clobber an active GSM phone call
+                if (session is CallSession.Gsm) {
+                    return START_NOT_STICKY
+                }
+                if (session is CallSession.Voip && isRecording) {
+                    return START_NOT_STICKY
+                }
+                if (isRecording) {
+                    stopRecordingInternal(resetSession = true)
+                }
+
+                val appLabel = intent.getStringExtra(EXTRA_APP_LABEL).orEmpty().ifBlank { "VoIP" }
+                val callerName = intent.getStringExtra(EXTRA_CALLER_NAME).orEmpty().trim()
+                session = CallSession.Voip(appLabel, callerName)
+
+                val uiLabel = if (callerName.isNotBlank()) "$appLabel • $callerName" else appLabel
+                RecordingStateHolder.update { it.copy(isInCall = true, activePhoneNumber = uiLabel) }
                 ShizukuBridge.refreshStatus()
 
                 if (RecorderPrefs.isOverlayEnabled(this)) {
                     showOverlay()
                 }
                 if (RecorderPrefs.isAutoRecordEnabled(this) && !isRecording) {
+                    val delayMs = if (ShizukuBridge.getService() != null) 300L else 500L
                     mainHandler.postDelayed({
-                        if (RecordingStateHolder.state.value.isInCall && !isRecording) {
+                        if (session is CallSession.Voip && !isRecording) {
                             startRecordingWhenReady(retriesLeft = 15)
                         }
-                    }, 500L)
+                    }, delayMs)
+                }
+            }
+
+            ACTION_VOIP_CALLER_UPDATED -> {
+                val updated = intent.getStringExtra(EXTRA_CALLER_NAME).orEmpty().trim()
+                val cur = session
+                if (cur is CallSession.Voip && updated.isNotBlank() && cur.callerName.isBlank()) {
+                    session = cur.copy(callerName = updated)
+                    RecordingStateHolder.update { it.copy(activePhoneNumber = "${cur.appLabel} • $updated") }
                 }
             }
 
             ACTION_TOGGLE_RECORDING -> {
-                internalIncludeMic = intent.getBooleanExtra("extra_include_mic", true)
+                val includeMic = intent.getBooleanExtra("extra_include_mic", true)
                 if (isRecording) {
-                    stopRecordingInternal()
-                    if (!RecordingStateHolder.state.value.isInCall) {
+                    val wasInCall = session is CallSession.Gsm || session is CallSession.Voip
+                    stopRecordingInternal(resetSession = !wasInCall)
+                    if (!wasInCall) {
                         stopForeground(STOP_FOREGROUND_REMOVE)
                         stopSelf()
                     }
                 } else {
-                    if (!RecordingStateHolder.state.value.isInCall) {
-                        internalMode = true
+                    if (session is CallSession.Idle) {
+                        session = CallSession.Manual(includeMic)
                     }
                     ShizukuBridge.refreshStatus()
                     startRecordingWhenReady(retriesLeft = 12)
@@ -209,13 +296,14 @@ class CallRecorderForegroundService : Service() {
             }
 
             ACTION_STOP_RECORDING -> {
-                stopRecordingInternal()
+                val wasInCall = session is CallSession.Gsm || session is CallSession.Voip
+                stopRecordingInternal(resetSession = !wasInCall)
             }
 
             ACTION_CALL_ENDED -> {
-                stopRecordingInternal()
+                mainHandler.removeCallbacksAndMessages(null)
+                stopRecordingInternal(resetSession = true)
                 hideOverlay()
-                currentPhoneNumber = ""
                 RecordingStateHolder.update {
                     it.copy(isInCall = false, isRecording = false, activeSource = "", activePhoneNumber = "")
                 }
@@ -227,13 +315,8 @@ class CallRecorderForegroundService : Service() {
         return START_NOT_STICKY
     }
 
-    /**
-     * On cold process start (when MagicOS killed our idle app in background),
-     * Shizuku.bindUserService() takes ~200-800ms to connect. Wait up to 3s for
-     * ShizukuRecorderService before starting so we always get native VOICE_CALL audio.
-     */
     private fun startRecordingWhenReady(retriesLeft: Int) {
-        if (isRecording) return
+        if (isRecording || session is CallSession.Idle) return
         val shizukuReady = ShizukuBridge.getService() != null
         val shizukuAvailableToConnect = try {
             Shizuku.pingBinder() && Shizuku.checkSelfPermission() == PackageManager.PERMISSION_GRANTED
@@ -252,59 +335,56 @@ class CallRecorderForegroundService : Service() {
 
     private fun startRecordingInternal() {
         if (isRecording) return
-        val internalLabel = when {
-            currentVoipLabel.isNotBlank() -> currentVoipLabel
-            currentPhoneNumber.isNotBlank() -> currentPhoneNumber
-            else -> null
+        val currentSession = session
+        if (currentSession is CallSession.Idle) return
+
+        val useInternalCapture = currentSession is CallSession.Voip || currentSession is CallSession.Manual
+        val includeMic = when (currentSession) {
+            is CallSession.Manual -> currentSession.includeMic
+            else -> true
         }
-        var outFile = if (internalMode) {
-            RecordingRepository.buildInternalOutputFile(internalLabel)
-        } else if (currentVoipLabel.isNotBlank()) {
-            RecordingRepository.buildVoipOutputFile(currentVoipLabel)
-        } else {
-            RecordingRepository.buildOutputFile(this, currentPhoneNumber)
+        val preferredAudioSource = when (currentSession) {
+            is CallSession.Gsm -> MediaRecorder.AudioSource.VOICE_CALL
+            else -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
         }
+
+        var outFile = buildFileForSession(currentSession, internalWav = useInternalCapture)
         currentOutputFile = outFile
 
         var result = ""
         usingShizuku = false
 
         val shizukuSvc = ShizukuBridge.getService()
-        if (internalMode) {
+        if (useInternalCapture) {
             if (shizukuSvc != null) {
                 try {
-                    result = shizukuSvc.startInternalCapture(outFile.absolutePath, internalIncludeMic)
+                    result = shizukuSvc.startInternalCapture(outFile.absolutePath, includeMic)
                     if (!result.startsWith("ERROR:")) {
                         usingShizuku = true
                     }
                 } catch (t: Throwable) {
-                    Log.w(TAG, "Shizuku startInternalCapture failed: ${t.message}")
+                    Log.w(TAG, "Shizuku startInternalCapture failed: ${t.javaClass.simpleName}")
                     result = "ERROR:${t.message}"
                 }
             } else {
-                result = "ERROR:Shizuku nije povezan"
+                result = "ERROR:Shizuku not connected"
             }
             if (!usingShizuku) {
-                Log.w(TAG, "Internal capture failed ($result), falling back to call/mic recorder")
-                if (outFile.exists() && outFile.length() < 44) outFile.delete()
-                outFile = if (currentVoipLabel.isNotBlank()) {
-                    RecordingRepository.buildVoipOutputFile(currentVoipLabel)
-                } else {
-                    RecordingRepository.buildOutputFile(this, currentPhoneNumber)
-                }
+                Log.w(TAG, "Internal capture unavailable, falling back to MediaRecorder (.m4a)")
+                cleanupInvalidFile(outFile)
+                outFile = buildFileForSession(currentSession, internalWav = false)
                 currentOutputFile = outFile
             }
         }
-        if (shizukuSvc != null) {
+
+        if (!usingShizuku && shizukuSvc != null) {
             try {
-                if (!usingShizuku) {
-                    result = shizukuSvc.startRecording(outFile.absolutePath, preferredAudioSource)
-                    if (!result.startsWith("ERROR:")) {
-                        usingShizuku = true
-                    }
+                result = shizukuSvc.startRecording(outFile.absolutePath, preferredAudioSource)
+                if (!result.startsWith("ERROR:")) {
+                    usingShizuku = true
                 }
             } catch (t: Throwable) {
-                Log.w(TAG, "Shizuku startRecording failed: ${t.message}")
+                Log.w(TAG, "Shizuku startRecording failed: ${t.javaClass.simpleName}")
                 result = "ERROR:${t.message}"
             }
         }
@@ -315,11 +395,17 @@ class CallRecorderForegroundService : Service() {
 
         if (result.startsWith("ERROR:")) {
             Log.e(TAG, "Recording failed: $result")
+            cleanupInvalidFile(outFile)
+            currentOutputFile = null
+            if (currentSession is CallSession.Manual) {
+                session = CallSession.Idle
+            }
             RecordingStateHolder.update { it.copy(isRecording = false, lastError = result) }
             updateNotification(getString(R.string.notif_error, result.removePrefix("ERROR:")))
         } else {
             isRecording = true
             activeSource = result
+            RecordingRepository.recordAudioQuality(this, outFile.name, isHd = usingShizuku)
             recordingStartMs = System.currentTimeMillis()
             RecordingStateHolder.update {
                 it.copy(
@@ -340,17 +426,43 @@ class CallRecorderForegroundService : Service() {
         }
     }
 
-    private fun stopRecordingInternal() {
-        if (!isRecording) return
-        mainHandler.removeCallbacks(timerRunnable)
-
-        if (usingShizuku) {
-            try {
-                ShizukuBridge.getService()?.stopRecording()
-            } catch (_: Throwable) {
+    private fun buildFileForSession(s: CallSession, internalWav: Boolean): File {
+        return when (s) {
+            is CallSession.Gsm -> RecordingRepository.buildOutputFile(this, s.phoneNumber)
+            is CallSession.Voip -> if (internalWav) {
+                RecordingRepository.buildInternalOutputFile(s.appLabel, s.callerName)
+            } else {
+                RecordingRepository.buildVoipOutputFile(s.appLabel, s.callerName)
             }
-        } else {
-            fallbackRecorder.stop()
+            is CallSession.Manual -> if (internalWav) {
+                RecordingRepository.buildInternalOutputFile(null)
+            } else {
+                RecordingRepository.buildOutputFile(this, null)
+            }
+            is CallSession.Idle -> RecordingRepository.buildOutputFile(this, null)
+        }
+    }
+
+    private fun cleanupInvalidFile(file: File?) {
+        file ?: return
+        if (!file.exists()) return
+        val minValidBytes = if (file.extension.equals("wav", ignoreCase = true)) 45L else 1L
+        if (file.length() < minValidBytes) {
+            file.delete()
+        }
+    }
+
+    private fun stopRecordingInternal(resetSession: Boolean = true) {
+        mainHandler.removeCallbacks(timerRunnable)
+        if (isRecording) {
+            if (usingShizuku) {
+                try {
+                    ShizukuBridge.getService()?.stopRecording()
+                } catch (_: Throwable) {
+                }
+            } else {
+                fallbackRecorder.stop()
+            }
         }
 
         isRecording = false
@@ -359,13 +471,16 @@ class CallRecorderForegroundService : Service() {
         recordingStartMs = 0L
 
         currentOutputFile?.let { file ->
-            if (file.exists() && file.length() > 0) {
+            cleanupInvalidFile(file)
+            if (file.exists()) {
                 RecordingRepository.scanMediaFile(this, file)
-            } else {
-                file.delete()
             }
         }
         currentOutputFile = null
+
+        if (resetSession) {
+            session = CallSession.Idle
+        }
 
         RecordingStateHolder.update {
             it.copy(isRecording = false, activeSource = "", recordingStartTimeMs = 0L)
@@ -427,7 +542,6 @@ class CallRecorderForegroundService : Service() {
             y = (180 * density).toInt()
         }
 
-        // Draggable + clickable Honor pill button
         var initialX = 0
         var initialY = 0
         var initialTouchX = 0f
@@ -460,7 +574,15 @@ class CallRecorderForegroundService : Service() {
                 }
                 MotionEvent.ACTION_UP -> {
                     if (!moved) {
-                        if (isRecording) stopRecordingInternal() else startRecordingWhenReady(10)
+                        if (isRecording) {
+                            val wasInCall = session is CallSession.Gsm || session is CallSession.Voip
+                            stopRecordingInternal(resetSession = !wasInCall)
+                        } else {
+                            if (session is CallSession.Idle) {
+                                session = CallSession.Manual(includeMic = true)
+                            }
+                            startRecordingWhenReady(10)
+                        }
                     }
                     true
                 }
@@ -475,7 +597,7 @@ class CallRecorderForegroundService : Service() {
             overlayLabel = label
             updateOverlayVisuals()
         } catch (t: Throwable) {
-            Log.w(TAG, "Overlay addView failed: ${t.message}")
+            Log.w(TAG, "Overlay addView failed: ${t.javaClass.simpleName}")
         }
     }
 
@@ -548,7 +670,8 @@ class CallRecorderForegroundService : Service() {
     }
 
     override fun onDestroy() {
-        stopRecordingInternal()
+        mainHandler.removeCallbacksAndMessages(null)
+        stopRecordingInternal(resetSession = true)
         hideOverlay()
         super.onDestroy()
     }

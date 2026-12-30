@@ -18,14 +18,17 @@
     <string name="badge_recording">RECORDING • %1$s</string>
     <string name="badge_modem_ready">NATIVE MODEM READY</string>
     <string name="badge_need_shizuku_perm">SHIZUKU PERMISSION NEEDED</string>
+    <string name="badge_shizuku_missing">SHIZUKU NOT INSTALLED</string>
     <string name="badge_shizuku_off">SHIZUKU NOT RUNNING</string>
     <string name="btn_record_now">Record</string>
     <string name="btn_stop">Stop</string>
     <string name="hero_title_recording">Recording active (%1$s)</string>
     <string name="hero_title_ready">Ready to record calls</string>
+    <string name="hero_title_install_shizuku">Install Shizuku for modem audio</string>
     <string name="hero_title_start_shizuku">Start Shizuku for modem audio</string>
     <string name="hero_subtitle">Synced with Honor Call Log (@) • Sounds/CallRecord • %1$d recordings</string>
     <string name="btn_grant_shizuku">Grant Shizuku permission</string>
+    <string name="btn_install_shizuku">Install Shizuku</string>
     <string name="btn_open_shizuku">Open Shizuku</string>
 
     <!-- Storage permission card -->
@@ -35,6 +38,9 @@
     <string name="overlay_perm_subtitle">Required to show the floating Honor recording pill during calls.</string>
     <string name="a11y_perm_title">Accessibility service</string>
     <string name="a11y_perm_subtitle">Keeps background auto-recording reliable and detects WhatsApp/VoIP calls.</string>
+    <string name="notif_listener_label">Call Recorder (VoIP &amp; Caller Name)</string>
+    <string name="notif_perm_title">Notification access (VoIP calls)</string>
+    <string name="notif_perm_subtitle">Detects WhatsApp/Viber/Telegram calls and caller names without Accessibility (safe for banking apps).</string>
     <string name="btn_allow">Allow</string>
 
     <!-- Settings -->
@@ -44,6 +50,19 @@
     <string name="setting_overlay_sub">Floating capsule with timer over the active call screen</string>
     <string name="setting_voip_title">App calls (VoIP)</string>
     <string name="setting_voip_sub">Automatically record selected messaging apps</string>
+    <string name="setting_shizuku_title">Shizuku service</string>
+    <string name="setting_shizuku_play">Not installed • Opens Google Play Store</string>
+    <string name="setting_shizuku_github">Not installed • Opens GitHub Releases</string>
+    <string name="setting_shizuku_installed">Installed • Tap to open Shizuku</string>
+    <string name="setting_update_title">Check for updates</string>
+    <string name="setting_update_sub_idle">Version v%1$s • Check GitHub Releases</string>
+    <string name="setting_update_checking">Checking GitHub…</string>
+    <string name="setting_update_uptodate">Up to date (v%1$s)</string>
+    <string name="setting_update_available">Update available: v%1$s</string>
+    <string name="setting_update_downloading">Downloading update… %1$d%%</string>
+    <string name="setting_update_error">Update check failed</string>
+    <string name="btn_update_install">Update</string>
+    <string name="btn_update_check">Check</string>
 
     <!-- Recordings list -->
     <string name="section_recordings">Recorded calls</string>
@@ -70,4 +89,84 @@
     <string name="notif_error">Recording error: %1$s</string>
     <string name="notif_saved">Recording saved to Sounds/CallRecord</string>
     <string name="overlay_record">Rec</string>
+
+    <!-- Works Immediately + Onboarding Wizard + MagicOS Shizuku Guide -->
+    <string name="badge_standard_ready">READY • STANDARD AUDIO</string>
+    <string name="hd_promo_title">Want crystal-clear caller audio? (2 min setup)</string>
+    <string name="hd_promo_sub">Calls already record automatically. Open the 3-step MagicOS guide to unlock direct HD modem audio.</string>
+    <string name="hd_promo_btn_guide">HD Guide</string>
+    <string name="setup_banner_title">Finish basic call setup</string>
+    <string name="setup_banner_sub">Tap to open the guided 1-button permission wizard.</string>
+    <string name="setting_wizard_title">Setup wizard</string>
+    <string name="setting_wizard_sub">Check permissions or re-run guided 4-step setup</string>
+    <string name="btn_wizard_open">Open</string>
+    <string name="btn_shizuku_guide">HD Guide</string>
+
+    <string name="wiz_step_counter">Step %1$d of 4</string>
+    <string name="wiz_skip">Skip for now</string>
+    <string name="wiz_step1_title">Allow Call &amp; Mic Access</string>
+    <string name="wiz_step1_desc">Tap the button below and press Allow on each Android pop-up so the app can detect calls, match contact names, and record audio.</string>
+    <string name="wiz_step1_item_mic">Microphone &amp; phone call state</string>
+    <string name="wiz_step1_item_contacts">Call Log &amp; contact names</string>
+    <string name="wiz_step1_item_notif">Active recording status notification</string>
+    <string name="wiz_step1_btn">Allow Basic Permissions</string>
+    <string name="wiz_step1_btn_settings">Open App Permissions</string>
+
+    <string name="wiz_step2_title">Prevent Background Stopping</string>
+    <string name="wiz_step2_desc">Stop Android from killing the recorder mid-call. One tap opens a single system confirmation — just press Allow.</string>
+    <string name="wiz_step2_btn">Allow Background Running</string>
+
+    <string name="wiz_step3_title">Call Log Sync &amp; Floating Pill</string>
+    <string name="wiz_step3_desc">Opens the exact switch for Call Recorder directly (no hunting through 150 apps). Flip the switch on and press Back.</string>
+    <string name="wiz_step3_item_files">Save directly to Sounds/CallRecord</string>
+    <string name="wiz_step3_item_overlay">Floating Honor in-call capsule</string>
+    <string name="wiz_step3_btn_files">1. Allow Sounds/CallRecord Access</string>
+    <string name="wiz_step3_btn_overlay">2. Allow Floating In-Call Pill</string>
+    <string name="wiz_step3_skip_overlay">Continue without floating pill</string>
+
+    <string name="wiz_step4_title">WhatsApp, Viber &amp; VoIP Calls</string>
+    <string name="wiz_step4_desc">Detects VoIP calls and caller names from notifications — 100% safe for banking apps (no Accessibility required).</string>
+    <string name="wiz_restricted_badge">ANDROID 13+ SIDELOAD TIP</string>
+    <string name="wiz_restricted_title">Switch greyed out (\"Restricted setting\")?</string>
+    <string name="wiz_restricted_steps">1. Tap \"Unlock Restricted Settings\" below\n2. Tap the 3 dots (⋮) in the top-right corner\n3. Tap \"Allow restricted settings\"</string>
+    <string name="wiz_restricted_mock_menu">Allow restricted settings</string>
+    <string name="wiz_restricted_btn">1. Unlock Restricted Settings (App Info ⋮)</string>
+    <string name="wiz_step4_btn">Enable VoIP Notification Access</string>
+    <string name="wiz_step4_skip">Finish Setup (Record regular calls now)</string>
+
+    <string name="shz_guide_header">HD Modem Audio • MagicOS Guide</string>
+    <string name="shz_guide_slide_counter">Step %1$d of 3</string>
+    <string name="shz_slide1_title">1. Install Shizuku &amp; Developer Mode</string>
+    <string name="shz_slide1_path">Settings  →  About phone  →  7× Build number</string>
+    <string name="shz_slide1_body">First install Shizuku, then open About phone and tap \"Build number\" 7 times rapidly until it says you are a developer.</string>
+    <string name="shz_slide1_installed">Shizuku is installed</string>
+    <string name="shz_slide1_btn_about">Open \"About Phone\"</string>
+
+    <string name="shz_slide2_title">2. Wireless Debugging &amp; Code</string>
+    <string name="shz_slide2_path">System &amp; updates  →  Developer options  →  Wireless debugging  →  Pair with code</string>
+    <string name="shz_slide2_body">Connect to Wi-Fi (needed only during pairing). Turn on Wireless debugging, tap its label, and choose \"Pair device with pairing code\" to see a 6-digit code.</string>
+    <string name="shz_slide2_legacy_note">Older Huawei / Android 10 without Wireless Debugging: start Shizuku once via USB cable from a computer.</string>
+    <string name="shz_slide2_btn_dev">Open Developer Options</string>
+
+    <string name="shz_slide3_title">3. Pair &amp; Activate HD Audio</string>
+    <string name="shz_slide3_path">Shizuku  →  Pairing (6-digit code)  →  Start  →  Allow HD Access</string>
+    <string name="shz_slide3_body">In Shizuku tap Pairing, type the 6-digit code into the Shizuku notification bar, then tap Start. Return here and allow HD access!</string>
+    <string name="shz_slide3_ready">HD Modem Audio is Active!</string>
+    <string name="shz_btn_next">Next</string>
+    <string name="shz_btn_back">Back</string>
+    <string name="shz_btn_done">Done</string>
+
+    <!-- v1.3.7 Mini-player, Undo Delete, Multi-select & Badges -->
+    <string name="snackbar_deleted_one">Recording deleted</string>
+    <string name="snackbar_deleted_many">%1$d recordings deleted</string>
+    <string name="btn_undo">Undo</string>
+    <string name="multiselect_count">%1$d selected</string>
+    <string name="btn_select_day">Select day</string>
+    <string name="btn_deselect_day">Clear day</string>
+    <string name="cd_select_all">Select all</string>
+    <string name="cd_skip_back">Back 10 seconds</string>
+    <string name="cd_skip_forward">Forward 10 seconds</string>
+    <string name="badge_gsm">GSM</string>
+    <string name="badge_hd">HD</string>
+    <string name="badge_mic">MIC</string>
 </resources>

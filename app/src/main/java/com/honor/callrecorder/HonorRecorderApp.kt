@@ -41,9 +41,17 @@ object RecorderPrefs {
     private const val KEY_SHOW_OVERLAY = "show_in_call_overlay"
     private const val KEY_VOIP_MASTER = "voip_master_enabled"
     private const val KEY_VOIP_PREFIX = "voip_app_"
+    private const val KEY_ONBOARDING_DONE = "onboarding_wizard_completed_v1"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
+
+    fun isOnboardingCompleted(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_ONBOARDING_DONE, false)
+
+    fun setOnboardingCompleted(context: Context, completed: Boolean) {
+        prefs(context).edit().putBoolean(KEY_ONBOARDING_DONE, completed).apply()
+    }
 
     fun isAutoRecordEnabled(context: Context): Boolean =
         prefs(context).getBoolean(KEY_AUTO_RECORD, true)

@@ -22,3 +22,7 @@ Thumbs.db
 
 # Release output folder
 release/
+
+# Local AI review / handoff notes (never push PII)
+docs/AI_REVIEW_HANDOFF.md
+*HANDOFF*.md

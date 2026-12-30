@@ -2,4 +2,5 @@
 <paths>
     <external-path name="call_records" path="Sounds/CallRecord/" />
     <external-path name="external_files" path="." />
+    <cache-path name="apk_updates" path="updates/" />
 </paths>

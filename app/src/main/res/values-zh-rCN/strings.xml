@@ -16,14 +16,17 @@
     <string name="badge_recording">录音中 • %1$s</string>
     <string name="badge_modem_ready">原生线路录音就绪</string>
     <string name="badge_need_shizuku_perm">需要 Shizuku 授权</string>
+    <string name="badge_shizuku_missing">未安装 Shizuku</string>
     <string name="badge_shizuku_off">Shizuku 未运行</string>
     <string name="btn_record_now">录音</string>
     <string name="btn_stop">停止</string>
     <string name="hero_title_recording">正在录音 (%1$s)</string>
     <string name="hero_title_ready">通话录音已就绪</string>
+    <string name="hero_title_install_shizuku">安装 Shizuku 以启用线路录音</string>
     <string name="hero_title_start_shizuku">启动 Shizuku 以启用线路录音</string>
     <string name="hero_subtitle">已同步荣耀通话记录 (@) • Sounds/CallRecord • %1$d 条录音</string>
     <string name="btn_grant_shizuku">授予 Shizuku 权限</string>
+    <string name="btn_install_shizuku">安装 Shizuku</string>
     <string name="btn_open_shizuku">打开 Shizuku</string>
 
     <string name="storage_title">访问 Sounds/CallRecord</string>
@@ -32,6 +35,9 @@
     <string name="overlay_perm_subtitle">用于在通话时显示荣耀风格录音悬浮胶囊。</string>
     <string name="a11y_perm_title">无障碍服务</string>
     <string name="a11y_perm_subtitle">保障后台自动录音稳定运行并检测社交应用通话。</string>
+    <string name="notif_listener_label">通话录音 (VoIP 与来电姓名)</string>
+    <string name="notif_perm_title">通知使用权 (VoIP 通话)</string>
+    <string name="notif_perm_subtitle">无需无障碍即可识别 WhatsApp/Viber/Telegram 通话和对方姓名（不影响银行应用）。</string>
     <string name="btn_allow">允许</string>
 
     <string name="setting_auto_record_title">自动通话录音</string>
@@ -40,6 +46,19 @@
     <string name="setting_overlay_sub">通话时在屏幕上显示带计时器的悬浮胶囊</string>
     <string name="setting_voip_title">应用通话录音 (VoIP)</string>
     <string name="setting_voip_sub">自动录制所选社交应用的语音通话</string>
+    <string name="setting_shizuku_title">Shizuku 服务</string>
+    <string name="setting_shizuku_play">未安装 • 打开 Google Play</string>
+    <string name="setting_shizuku_github">未安装 • 打开 GitHub</string>
+    <string name="setting_shizuku_installed">已安装 • 点击打开</string>
+    <string name="setting_update_title">检查更新</string>
+    <string name="setting_update_sub_idle">当前版本 v%1$s • GitHub Releases</string>
+    <string name="setting_update_checking">正在检查 GitHub…</string>
+    <string name="setting_update_uptodate">已是最新版本 (v%1$s)</string>
+    <string name="setting_update_available">发现新版本：v%1$s</string>
+    <string name="setting_update_downloading">正在下载更新… %1$d%%</string>
+    <string name="setting_update_error">检查更新失败</string>
+    <string name="btn_update_install">更新</string>
+    <string name="btn_update_check">检查</string>
 
     <string name="section_recordings">通话录音列表</string>
     <string name="search_placeholder">按姓名或号码搜索…</string>
@@ -64,4 +83,82 @@
     <string name="notif_error">录音错误: %1$s</string>
     <string name="notif_saved">已保存到 Sounds/CallRecord</string>
     <string name="overlay_record">录音</string>
+
+    <string name="badge_standard_ready">已就绪 • 标准录音</string>
+    <string name="hd_promo_title">想要清晰透亮的对端高清通话音质？（2 分钟设置）</string>
+    <string name="hd_promo_sub">当前已可直接录音。查看 3 步 MagicOS 图文向导即可开启原生线路内录。</string>
+    <string name="hd_promo_btn_guide">高清向导</string>
+    <string name="setup_banner_title">完成基础录音权限设置</string>
+    <string name="setup_banner_sub">点击打开一键式引导设置向导。</string>
+    <string name="setting_wizard_title">权限设置向导</string>
+    <string name="setting_wizard_sub">检查权限或重新运行 4 步快速引导</string>
+    <string name="btn_wizard_open">打开</string>
+    <string name="btn_shizuku_guide">高清向导</string>
+
+    <string name="wiz_step_counter">第 %1$d / 4 步</string>
+    <string name="wiz_skip">暂时跳过</string>
+    <string name="wiz_step1_title">授予通话与麦克风权限</string>
+    <string name="wiz_step1_desc">点击下方按钮并在系统弹窗中依次点击“允许”，以便识别来电、匹配联系人姓名并录制声音。</string>
+    <string name="wiz_step1_item_mic">麦克风与通话状态</string>
+    <string name="wiz_step1_item_contacts">通话记录与联系人姓名</string>
+    <string name="wiz_step1_item_notif">录音状态栏通知</string>
+    <string name="wiz_step1_btn">一键授予基础权限</string>
+    <string name="wiz_step1_btn_settings">打开应用权限页面</string>
+
+    <string name="wiz_step2_title">允许后台持续运行</string>
+    <string name="wiz_step2_desc">防止系统在通话中途终止录音。点击后仅弹出一个系统确认框，点“允许”即可。</string>
+    <string name="wiz_step2_btn">允许忽略电池优化</string>
+
+    <string name="wiz_step3_title">荣耀通话记录同步与悬浮窗</string>
+    <string name="wiz_step3_desc">直接跳转到本应用的专属开关（无需在应用列表中翻找），开启后按返回即可。</string>
+    <string name="wiz_step3_item_files">直接保存到 Sounds/CallRecord</string>
+    <string name="wiz_step3_item_overlay">通话界面荣耀悬浮胶囊</string>
+    <string name="wiz_step3_btn_files">1. 允许访问 Sounds/CallRecord</string>
+    <string name="wiz_step3_btn_overlay">2. 允许显示通话悬浮按钮</string>
+    <string name="wiz_step3_skip_overlay">不使用悬浮按钮，继续</string>
+
+    <string name="wiz_step4_title">微信/WhatsApp 等应用通话 (VoIP)</string>
+    <string name="wiz_step4_desc">通过通知栏识别社交软件语音通话和对方名称——无需无障碍服务，100% 兼容银行应用。</string>
+    <string name="wiz_restricted_badge">Android 13+ 侧载提示</string>
+    <string name="wiz_restricted_title">开关呈灰色（“受限制的设置”）？</string>
+    <string name="wiz_restricted_steps">1. 先点击下方“解除受限制的设置”\n2. 点击右上角三个点 (⋮)\n3. 选择“允许受限制的设置”</string>
+    <string name="wiz_restricted_mock_menu">允许受限制的设置</string>
+    <string name="wiz_restricted_btn">1. 解除受限制的设置（应用信息 ⋮）</string>
+    <string name="wiz_step4_btn">开启 VoIP 通知使用权</string>
+    <string name="wiz_step4_skip">完成设置（立即用于普通电话录音）</string>
+
+    <string name="shz_guide_header">原生高清线路录音 • MagicOS 向导</string>
+    <string name="shz_guide_slide_counter">第 %1$d / 3 步</string>
+    <string name="shz_slide1_title">1. 安装 Shizuku 并开启开发者选项</string>
+    <string name="shz_slide1_path">设置  →  关于手机  →  连续点击 7 次“版本号”</string>
+    <string name="shz_slide1_body">先安装 Shizuku，然后进入“关于手机”，连续快速点击 7 次“版本号”直至提示已处于开发者模式。</string>
+    <string name="shz_slide1_installed">Shizuku 已安装</string>
+    <string name="shz_slide1_btn_about">打开“关于手机”</string>
+
+    <string name="shz_slide2_title">2. 开启无线调试并获取配对码</string>
+    <string name="shz_slide2_path">系统和更新  →  开发人员选项  →  无线调试  →  使用配对码配对</string>
+    <string name="shz_slide2_body">连接 Wi-Fi（仅配对时需要）。开启“无线调试”，点击文字进入并选择“使用配对码配对设备”，记下 6 位配对码。</string>
+    <string name="shz_slide2_legacy_note">无无线调试的旧款华为 / Android 10：通过电脑 USB 数据线激活一次 Shizuku。</string>
+    <string name="shz_slide2_btn_dev">打开开发人员选项</string>
+
+    <string name="shz_slide3_title">3. 配对并启动高清内录</string>
+    <string name="shz_slide3_path">Shizuku  →  配对（输入 6 位配对码）  →  启动  →  允许高清权限</string>
+    <string name="shz_slide3_body">在 Shizuku 中点击“配对”，在顶部通知栏填入 6 位配对码后点击“启动”，返回本应用授权即可！</string>
+    <string name="shz_slide3_ready">高清原生线路录音已激活！</string>
+    <string name="shz_btn_next">下一步</string>
+    <string name="shz_btn_back">上一步</string>
+    <string name="shz_btn_done">完成</string>
+
+    <string name="snackbar_deleted_one">已删除录音</string>
+    <string name="snackbar_deleted_many">已删除 %1$d 条录音</string>
+    <string name="btn_undo">撤销</string>
+    <string name="multiselect_count">已选 %1$d 项</string>
+    <string name="btn_select_day">全选当天</string>
+    <string name="btn_deselect_day">取消当天</string>
+    <string name="cd_select_all">全选</string>
+    <string name="cd_skip_back">快退 10 秒</string>
+    <string name="cd_skip_forward">快进 10 秒</string>
+    <string name="badge_gsm">电话</string>
+    <string name="badge_hd">高清</string>
+    <string name="badge_mic">麦克风</string>
 </resources>

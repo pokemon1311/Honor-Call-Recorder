@@ -1,27 +1,28 @@
 package com.honor.callrecorder
 
 import android.Manifest
+import android.annotation.SuppressLint
+import android.content.ComponentName
+import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.media.MediaPlayer
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Environment
+import android.os.PowerManager
 import android.provider.Settings
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,141 +33,124 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.Apps
-import androidx.compose.material.icons.rounded.CalendarMonth
-import androidx.compose.material.icons.rounded.Call
-import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
-import androidx.compose.material.icons.rounded.FiberManualRecord
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.GraphicEq
-import androidx.compose.material.icons.rounded.History
-import androidx.compose.material.icons.rounded.Layers
-import androidx.compose.material.icons.rounded.Mic
-import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.WarningAmber
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DatePicker
 import androidx.compose.material3.DatePickerDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Slider
-import androidx.compose.material3.SliderDefaults
+import androidx.compose.material3.Snackbar
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
 import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
-import com.honor.callrecorder.data.CallRecordingItem
-import com.honor.callrecorder.data.RecordingRepository
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.viewmodel.compose.viewModel
 import com.honor.callrecorder.service.CallRecorderForegroundService
+import com.honor.callrecorder.service.VoipNotificationListenerService
 import com.honor.callrecorder.shizuku.ShizukuBridge
 import com.honor.callrecorder.shizuku.ShizukuStatus
+import com.honor.callrecorder.ui.RecorderViewModel
+import com.honor.callrecorder.ui.RecordingFilter
+import com.honor.callrecorder.ui.components.BottomMiniPlayer
+import com.honor.callrecorder.ui.components.EmptyRecordingsCard
+import com.honor.callrecorder.ui.components.HdAudioUpgradeCard
+import com.honor.callrecorder.ui.components.HonorHeroStatusCard
+import com.honor.callrecorder.ui.components.OnboardingWizardScreen
+import com.honor.callrecorder.ui.components.PermissionPromptCard
+import com.honor.callrecorder.ui.components.RecordingItemCard
+import com.honor.callrecorder.ui.components.RecordingsFilterHeader
+import com.honor.callrecorder.ui.components.SettingsPanel
+import com.honor.callrecorder.ui.components.ShizukuGuideDialog
+import com.honor.callrecorder.ui.theme.HonorBlue
+import com.honor.callrecorder.ui.theme.HonorBlueDeep
+import com.honor.callrecorder.ui.theme.HonorCyan
+import com.honor.callrecorder.ui.theme.HonorMagicTheme
+import com.honor.callrecorder.ui.theme.HonorRed
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
 import java.io.File
 import java.text.SimpleDateFormat
+import java.util.ArrayList
 import java.util.Date
 import java.util.Locale
 import java.util.TimeZone
-import kotlin.math.abs
-
-private val HonorBlue = Color(0xFF007DFF)
-private val HonorBlueDeep = Color(0xFF004FC4)
-private val HonorCyan = Color(0xFF00A8E8)
-private val HonorGreen = Color(0xFF1DB954)
-private val HonorOrange = Color(0xFFFF9500)
-private val HonorRed = Color(0xFFFF3B30)
-private val HonorRedDeep = Color(0xFFC62828)
-
-private val AvatarColors = listOf(
-    Color(0xFF007DFF),
-    Color(0xFF00A896),
-    Color(0xFF5856D6),
-    Color(0xFFFF6B35),
-    Color(0xFF2E7D32),
-    Color(0xFF8E24AA)
-)
-
-private enum class RecordingFilter(val labelRes: Int) {
-    ALL(R.string.filter_all),
-    CALLS(R.string.filter_calls),
-    APPS(R.string.filter_apps)
-}
 
 class MainActivity : ComponentActivity() {
 
+    private val permissionTick = MutableStateFlow(0)
+
     private val permissionsLauncher = registerForActivityResult(
         ActivityResultContracts.RequestMultiplePermissions()
-    ) { /* Permissions handled gracefully */ }
+    ) {
+        permissionTick.value = permissionTick.value + 1
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        requestMissingPermissions()
 
         setContent {
             HonorMagicTheme {
+                val vm: RecorderViewModel = viewModel()
+                val tick by permissionTick.collectAsState()
                 HonorRecorderScreen(
+                    viewModel = vm,
+                    permissionTick = tick,
+                    hasPlayStore = isPlayStoreInstalled(),
+                    onRequestBasicPermissions = { requestMissingPermissions() },
+                    onOpenAppInfoSettings = { openAppInfoSettings() },
+                    onRequestBatteryExemption = { requestBatteryOptimizationExemption() },
                     onOpenShizuku = { openShizukuApp() },
+                    onInstallShizuku = { installShizuku() },
+                    onOpenAboutPhone = { openAboutPhoneSettings() },
+                    onOpenDeveloperOptions = { openDeveloperOptionsSettings() },
+                    onOpenUrl = { url -> openExternalUrl(url) },
                     onOpenStorageSettings = { openAllFilesAccessSettings() },
                     onOpenOverlaySettings = { openOverlayPermissionSettings() },
-                    onOpenA11ySettings = { openAccessibilitySettings() },
-                    onShareFile = { file -> shareRecording(file) }
+                    onOpenNotifListenerSettings = { openNotificationListenerSettings() },
+                    onShareFiles = { files -> shareRecordings(files) }
                 )
             }
         }
@@ -175,6 +159,7 @@ class MainActivity : ComponentActivity() {
     override fun onResume() {
         super.onResume()
         ShizukuBridge.refreshStatus()
+        permissionTick.value = permissionTick.value + 1
     }
 
     private fun requestMissingPermissions() {
@@ -187,12 +172,106 @@ class MainActivity : ComponentActivity() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             needed += Manifest.permission.READ_MEDIA_AUDIO
             needed += Manifest.permission.POST_NOTIFICATIONS
+        } else if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+            needed += Manifest.permission.WRITE_EXTERNAL_STORAGE
         }
         val missing = needed.filter {
             ContextCompat.checkSelfPermission(this, it) != PackageManager.PERMISSION_GRANTED
         }
         if (missing.isNotEmpty()) {
             permissionsLauncher.launch(missing.toTypedArray())
+        } else {
+            permissionTick.value = permissionTick.value + 1
+        }
+    }
+
+    private fun isPlayStoreInstalled(): Boolean {
+        return try {
+            packageManager.getApplicationInfo("com.android.vending", 0).enabled
+        } catch (_: Throwable) {
+            false
+        }
+    }
+
+    private fun openExternalUrl(url: String) {
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun openAppInfoSettings() {
+        try {
+            val intent = Intent(
+                Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    @SuppressLint("BatteryLife")
+    private fun requestBatteryOptimizationExemption() {
+        try {
+            val pm = getSystemService(Context.POWER_SERVICE) as? PowerManager
+            if (pm != null && pm.isIgnoringBatteryOptimizations(packageName)) {
+                permissionTick.value = permissionTick.value + 1
+                return
+            }
+            val intent = Intent(
+                Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS,
+                Uri.parse("package:$packageName")
+            )
+            startActivity(intent)
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS))
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun openAboutPhoneSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_DEVICE_INFO_SETTINGS))
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_SETTINGS))
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun openDeveloperOptionsSettings() {
+        try {
+            startActivity(Intent(Settings.ACTION_APPLICATION_DEVELOPMENT_SETTINGS))
+        } catch (_: Throwable) {
+            openAboutPhoneSettings()
+        }
+    }
+
+    private fun installShizuku() {
+        val shizukuPkg = "moe.shizuku.privileged.api"
+        if (isPlayStoreInstalled()) {
+            try {
+                val marketIntent = Intent(
+                    Intent.ACTION_VIEW,
+                    Uri.parse("market://details?id=$shizukuPkg")
+                ).apply {
+                    setPackage("com.android.vending")
+                }
+                startActivity(marketIntent)
+                return
+            } catch (_: Throwable) {
+            }
+            openExternalUrl("https://play.google.com/store/apps/details?id=$shizukuPkg")
+        } else {
+            openExternalUrl("https://github.com/RikkaApps/Shizuku/releases/latest")
         }
     }
 
@@ -200,18 +279,24 @@ class MainActivity : ComponentActivity() {
         val launch = packageManager.getLaunchIntentForPackage("moe.shizuku.privileged.api")
         if (launch != null) {
             startActivity(launch)
+        } else {
+            installShizuku()
         }
     }
 
     private fun openAllFilesAccessSettings() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
-                val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
-                    data = Uri.parse("package:$packageName")
-                }
+                val intent = Intent(
+                    Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION,
+                    Uri.parse("package:$packageName")
+                )
                 startActivity(intent)
             } catch (_: Throwable) {
-                startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                try {
+                    startActivity(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                } catch (_: Throwable) {
+                }
             }
         }
     }
@@ -224,69 +309,142 @@ class MainActivity : ComponentActivity() {
             )
             startActivity(intent)
         } catch (_: Throwable) {
-            startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
-        }
-    }
-
-    private fun openAccessibilitySettings() {
-        try {
-            startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS))
-        } catch (_: Throwable) {
-        }
-    }
-
-    private fun shareRecording(file: File) {
-        try {
-            val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
-            val mime = if (file.extension.equals("wav", true)) "audio/wav" else "audio/mp4"
-            val intent = Intent(Intent.ACTION_SEND).apply {
-                type = mime
-                putExtra(Intent.EXTRA_STREAM, uri)
-                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            try {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION))
+            } catch (_: Throwable) {
             }
-            startActivity(Intent.createChooser(intent, getString(R.string.share_chooser_title)))
+        }
+    }
+
+    private fun openNotificationListenerSettings() {
+        try {
+            val cn = ComponentName(this, VoipNotificationListenerService::class.java).flattenToString()
+            val intent = Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS).apply {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+                    putExtra(Settings.EXTRA_NOTIFICATION_LISTENER_COMPONENT_NAME, cn)
+                }
+                putExtra(":settings:fragment_args_key", cn)
+                val showArgs = Bundle().apply { putString(":settings:fragment_args_key", cn) }
+                putExtra(":settings:show_fragment_args", showArgs)
+            }
+            startActivity(intent)
+        } catch (_: Throwable) {
+            try {
+                startActivity(Intent(Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS))
+            } catch (_: Throwable) {
+            }
+        }
+    }
+
+    private fun shareRecordings(files: List<File>) {
+        if (files.isEmpty()) return
+        try {
+            if (files.size == 1) {
+                val file = files.first()
+                val uri = FileProvider.getUriForFile(this, "$packageName.fileprovider", file)
+                val mime = if (file.extension.equals("wav", true)) "audio/wav" else "audio/mp4"
+                val intent = Intent(Intent.ACTION_SEND).apply {
+                    type = mime
+                    putExtra(Intent.EXTRA_STREAM, uri)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(intent, getString(R.string.share_chooser_title)))
+            } else {
+                val uris = ArrayList<Uri>(files.size)
+                for (f in files) {
+                    uris.add(FileProvider.getUriForFile(this, "$packageName.fileprovider", f))
+                }
+                val intent = Intent(Intent.ACTION_SEND_MULTIPLE).apply {
+                    type = "audio/*"
+                    putParcelableArrayListExtra(Intent.EXTRA_STREAM, uris)
+                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
+                startActivity(Intent.createChooser(intent, getString(R.string.share_chooser_title)))
+            }
         } catch (_: Throwable) {
         }
     }
 }
 
-@Composable
-private fun HonorMagicTheme(content: @Composable () -> Unit) {
-    val dark = isSystemInDarkTheme()
-    val colors = if (dark) {
-        darkColorScheme(
-            primary = HonorBlue,
-            background = Color(0xFF0A0B0E),
-            surface = Color(0xFF17191E),
-            surfaceVariant = Color(0xFF22252D),
-            onBackground = Color(0xFFF3F5F8),
-            onSurface = Color(0xFFF3F5F8)
-        )
+private data class PermissionSnapshot(
+    val hasMicAndPhone: Boolean,
+    val hasContactsAndLog: Boolean,
+    val hasNotifPermission: Boolean,
+    val hasBasicPermissions: Boolean,
+    val hasBatteryExemption: Boolean,
+    val hasAllFilesAccess: Boolean,
+    val hasOverlayAccess: Boolean,
+    val hasNotifListenerAccess: Boolean
+)
+
+private fun readPermissionSnapshot(context: Context): PermissionSnapshot {
+    fun granted(perm: String): Boolean =
+        ContextCompat.checkSelfPermission(context, perm) == PackageManager.PERMISSION_GRANTED
+
+    val micPhone = granted(Manifest.permission.RECORD_AUDIO) &&
+        granted(Manifest.permission.READ_PHONE_STATE)
+    val contactsLog = granted(Manifest.permission.READ_CALL_LOG) &&
+        granted(Manifest.permission.READ_CONTACTS)
+    val legacyWrite = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
+        granted(Manifest.permission.WRITE_EXTERNAL_STORAGE)
     } else {
-        lightColorScheme(
-            primary = HonorBlue,
-            background = Color(0xFFF3F5F8),
-            surface = Color(0xFFFFFFFF),
-            surfaceVariant = Color(0xFFE9EDF3),
-            onBackground = Color(0xFF14161A),
-            onSurface = Color(0xFF14161A)
-        )
+        true
     }
-    MaterialTheme(colorScheme = colors, content = content)
+    val notifPerm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        granted(Manifest.permission.POST_NOTIFICATIONS)
+    } else {
+        true
+    }
+    val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager
+    val batteryExempt = pm?.isIgnoringBatteryOptimizations(context.packageName) ?: true
+    val allFiles = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+        Environment.isExternalStorageManager()
+    } else {
+        legacyWrite
+    }
+    val overlay = Settings.canDrawOverlays(context)
+    val enabledListeners = Settings.Secure.getString(
+        context.contentResolver,
+        "enabled_notification_listeners"
+    ).orEmpty()
+    val notifListener = enabledListeners.contains(context.packageName, ignoreCase = true)
+
+    return PermissionSnapshot(
+        hasMicAndPhone = micPhone,
+        hasContactsAndLog = contactsLog,
+        hasNotifPermission = notifPerm,
+        hasBasicPermissions = micPhone && contactsLog && legacyWrite,
+        hasBatteryExemption = batteryExempt,
+        hasAllFilesAccess = allFiles,
+        hasOverlayAccess = overlay,
+        hasNotifListenerAccess = notifListener
+    )
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 private fun HonorRecorderScreen(
+    viewModel: RecorderViewModel,
+    permissionTick: Int,
+    hasPlayStore: Boolean,
+    onRequestBasicPermissions: () -> Unit,
+    onOpenAppInfoSettings: () -> Unit,
+    onRequestBatteryExemption: () -> Unit,
     onOpenShizuku: () -> Unit,
+    onInstallShizuku: () -> Unit,
+    onOpenAboutPhone: () -> Unit,
+    onOpenDeveloperOptions: () -> Unit,
+    onOpenUrl: (String) -> Unit,
     onOpenStorageSettings: () -> Unit,
     onOpenOverlaySettings: () -> Unit,
-    onOpenA11ySettings: () -> Unit,
-    onShareFile: (File) -> Unit
+    onOpenNotifListenerSettings: () -> Unit,
+    onShareFiles: (List<File>) -> Unit
 ) {
     val context = LocalContext.current
     val shizukuStatus by ShizukuBridge.status.collectAsState()
     val recState by RecordingStateHolder.state.collectAsState()
+    val uiState by viewModel.uiState.collectAsState()
+    val snackbarHostState = remember { SnackbarHostState() }
 
     var autoRecord by remember { mutableStateOf(RecorderPrefs.isAutoRecordEnabled(context)) }
     var showOverlay by remember { mutableStateOf(RecorderPrefs.isOverlayEnabled(context)) }
@@ -296,102 +454,162 @@ private fun HonorRecorderScreen(
             SupportedVoipApps.all.associate { it.packageName to RecorderPrefs.isVoipAppEnabled(context, it.packageName) }
         )
     }
-    var showSettings by remember { mutableStateOf(true) }
-    var searchQuery by remember { mutableStateOf("") }
-    var activeFilter by remember { mutableStateOf(RecordingFilter.ALL) }
-    var selectedDayKey by remember { mutableStateOf<String?>(null) }
-    var showDatePicker by remember { mutableStateOf(false) }
-    var recordings by remember { mutableStateOf(RecordingRepository.listRecordings(context)) }
 
-    // Migrate any legacy "_" files to Honor's native "@" Call Log format on startup
-    LaunchedEffect(Unit) {
-        val migrated = RecordingRepository.syncLegacyFilesToHonorCallLog(context)
-        if (migrated > 0) {
-            recordings = RecordingRepository.listRecordings(context)
-        }
-    }
+    var perms by remember(permissionTick) { mutableStateOf(readPermissionSnapshot(context)) }
 
-    // Built-in MediaPlayer state
-    var playingFile by remember { mutableStateOf<File?>(null) }
-    var isPlaying by remember { mutableStateOf(false) }
-    var playbackProgress by remember { mutableFloatStateOf(0f) }
-    var playbackPosMs by remember { mutableIntStateOf(0) }
-    var playbackDurMs by remember { mutableIntStateOf(0) }
-    var player by remember { mutableStateOf<MediaPlayer?>(null) }
-
-    fun stopPlayer() {
-        try {
-            player?.stop()
-            player?.release()
-        } catch (_: Throwable) {
-        }
-        player = null
-        playingFile = null
-        isPlaying = false
-        playbackProgress = 0f
-        playbackPosMs = 0
-        playbackDurMs = 0
-    }
-
-    fun togglePlay(file: File) {
-        if (playingFile == file && player != null) {
-            if (isPlaying) {
-                player?.pause()
-                isPlaying = false
+    // Auto-detect already-configured upgrade installs so existing users aren't forced into onboarding
+    val initiallyCompleted = remember {
+        val saved = RecorderPrefs.isOnboardingCompleted(context)
+        if (!saved) {
+            val snap = readPermissionSnapshot(context)
+            val alreadyConfigured = snap.hasBasicPermissions && snap.hasAllFilesAccess &&
+                (snap.hasOverlayAccess || !RecorderPrefs.isOverlayEnabled(context)) &&
+                (snap.hasNotifListenerAccess || !RecorderPrefs.isVoipMasterEnabled(context))
+            if (alreadyConfigured) {
+                RecorderPrefs.setOnboardingCompleted(context, true)
+                true
             } else {
-                player?.start()
-                isPlaying = true
+                false
             }
-            return
-        }
-        stopPlayer()
-        try {
-            val mp = MediaPlayer().apply {
-                setDataSource(file.absolutePath)
-                prepare()
-                start()
-                setOnCompletionListener {
-                    isPlaying = false
-                    playbackProgress = 0f
-                    playbackPosMs = 0
-                }
-            }
-            player = mp
-            playingFile = file
-            playbackDurMs = mp.duration.coerceAtLeast(1)
-            isPlaying = true
-        } catch (_: Throwable) {
-            stopPlayer()
+        } else {
+            true
         }
     }
 
-    DisposableEffect(Unit) {
-        onDispose { stopPlayer() }
-    }
+    var onboardingCompleted by rememberSaveable { mutableStateOf(initiallyCompleted) }
+    var showWizard by rememberSaveable { mutableStateOf(!initiallyCompleted) }
+    var showShizukuGuide by rememberSaveable { mutableStateOf(false) }
+    // Settings panel collapsed by default so recordings & search are immediately visible above the fold
+    var showSettings by rememberSaveable { mutableStateOf(false) }
+    var showDatePicker by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isPlaying, playingFile) {
-        while (isPlaying && player != null) {
-            val mp = player ?: break
-            val dur = mp.duration.coerceAtLeast(1)
-            val pos = mp.currentPosition.coerceAtLeast(0)
-            playbackDurMs = dur
-            playbackPosMs = pos
-            playbackProgress = (pos.toFloat() / dur).coerceIn(0f, 1f)
-            delay(200L)
-        }
+    val selectionMode = uiState.selectedPaths.isNotEmpty()
+    BackHandler(enabled = selectionMode) {
+        viewModel.clearSelection()
     }
 
     LaunchedEffect(recState.isRecording) {
         if (!recState.isRecording) {
             delay(450L)
-            RecordingRepository.syncLegacyFilesToHonorCallLog(context)
-            recordings = RecordingRepository.listRecordings(context)
+            viewModel.reloadRecordings(syncLegacy = true)
         }
     }
 
-    // Distinct days with recordings (newest first) for the horizontal left-right date strip
-    val availableDays = remember(recordings) {
-        recordings
+    // Reload recordings immediately whenever Contacts/Storage permission flips to granted
+    LaunchedEffect(perms.hasContactsAndLog, perms.hasAllFilesAccess) {
+        if (perms.hasAllFilesAccess) {
+            viewModel.reloadRecordings(syncLegacy = false)
+        }
+    }
+
+    // 5-second Undo Snackbar UI: countdown & crash-safe deletion are owned by RecorderViewModel
+    val deletedOneMsg = stringResource(R.string.snackbar_deleted_one)
+    val undoLabel = stringResource(R.string.btn_undo)
+    LaunchedEffect(uiState.deleteEventId) {
+        if (uiState.deleteEventId == 0L || uiState.pendingDeletePaths.isEmpty()) return@LaunchedEffect
+        snackbarHostState.currentSnackbarData?.dismiss()
+        val count = uiState.pendingDeleteCount
+        val msg = if (count <= 1) {
+            deletedOneMsg
+        } else {
+            context.getString(R.string.snackbar_deleted_many, count)
+        }
+        val result = snackbarHostState.showSnackbar(
+            message = msg,
+            actionLabel = undoLabel,
+            duration = SnackbarDuration.Indefinite
+        )
+        if (result == SnackbarResult.ActionPerformed) {
+            viewModel.undoPendingDelete()
+        }
+    }
+
+    // Auto-dismiss the Indefinite Snackbar as soon as the ViewModel commits or clears pending deletes
+    LaunchedEffect(uiState.pendingDeletePaths.isEmpty()) {
+        if (uiState.pendingDeletePaths.isEmpty()) {
+            snackbarHostState.currentSnackbarData?.dismiss()
+        }
+    }
+
+    val lifecycleOwner = LocalLifecycleOwner.current
+    DisposableEffect(lifecycleOwner) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                val latest = readPermissionSnapshot(context)
+                perms = latest
+                if (latest.hasNotifListenerAccess && !voipMaster && showWizard) {
+                    voipMaster = true
+                    RecorderPrefs.setVoipMasterEnabled(context, true)
+                }
+                viewModel.reloadRecordings(syncLegacy = false)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(obs)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
+    }
+
+    if (showWizard) {
+        OnboardingWizardScreen(
+            hasBasicPermissions = perms.hasBasicPermissions,
+            hasMicAndPhone = perms.hasMicAndPhone,
+            hasContactsAndLog = perms.hasContactsAndLog,
+            hasNotifPermission = perms.hasNotifPermission,
+            hasBatteryExemption = perms.hasBatteryExemption,
+            hasAllFilesAccess = perms.hasAllFilesAccess,
+            hasOverlayAccess = perms.hasOverlayAccess,
+            hasNotifListenerAccess = perms.hasNotifListenerAccess,
+            canDismiss = onboardingCompleted,
+            onRequestBasicPermissions = onRequestBasicPermissions,
+            onOpenAppInfoSettings = onOpenAppInfoSettings,
+            onRequestBatteryExemption = onRequestBatteryExemption,
+            onOpenStorageSettings = onOpenStorageSettings,
+            onOpenOverlaySettings = onOpenOverlaySettings,
+            onSkipOverlay = {
+                showOverlay = false
+                RecorderPrefs.setOverlayEnabled(context, false)
+            },
+            onOpenNotifListenerSettings = onOpenNotifListenerSettings,
+            onFinishWizard = {
+                val snap = readPermissionSnapshot(context)
+                perms = snap
+                if (!snap.hasNotifListenerAccess) {
+                    voipMaster = false
+                    RecorderPrefs.setVoipMasterEnabled(context, false)
+                } else {
+                    voipMaster = true
+                    RecorderPrefs.setVoipMasterEnabled(context, true)
+                }
+                RecorderPrefs.setOnboardingCompleted(context, true)
+                onboardingCompleted = true
+                showWizard = false
+                viewModel.reloadRecordings(syncLegacy = true)
+            }
+        )
+        return
+    }
+
+    if (showShizukuGuide) {
+        ShizukuGuideDialog(
+            shizukuStatus = shizukuStatus,
+            onDismiss = { showShizukuGuide = false },
+            onInstallShizuku = onInstallShizuku,
+            onOpenShizuku = onOpenShizuku,
+            onRequestShizukuPermission = { ShizukuBridge.requestPermission() },
+            onOpenAboutPhone = onOpenAboutPhone,
+            onOpenDeveloperOptions = onOpenDeveloperOptions
+        )
+    }
+
+    val visibleRecordings = remember(uiState.recordings, uiState.pendingDeletePaths) {
+        if (uiState.pendingDeletePaths.isEmpty()) {
+            uiState.recordings
+        } else {
+            uiState.recordings.filterNot { it.file.absolutePath in uiState.pendingDeletePaths }
+        }
+    }
+
+    val availableDays = remember(visibleRecordings) {
+        visibleRecordings
             .groupBy { it.dayKey }
             .map { (dayKey, itemsForDay) ->
                 Triple(dayKey, itemsForDay.first().dayShortLabel, itemsForDay.size)
@@ -399,15 +617,20 @@ private fun HonorRecorderScreen(
             .sortedByDescending { it.first }
     }
 
-    val filteredRecordings = remember(recordings, searchQuery, activeFilter, selectedDayKey) {
-        recordings.filter { item ->
-            val matchesFilter = when (activeFilter) {
+    val filteredRecordings = remember(
+        visibleRecordings,
+        uiState.searchQuery,
+        uiState.activeFilter,
+        uiState.selectedDayKey
+    ) {
+        visibleRecordings.filter { item ->
+            val matchesFilter = when (uiState.activeFilter) {
                 RecordingFilter.ALL -> true
                 RecordingFilter.CALLS -> !item.isVoip
                 RecordingFilter.APPS -> item.isVoip
             }
-            val matchesDay = selectedDayKey == null || item.dayKey == selectedDayKey
-            val q = searchQuery.trim()
+            val matchesDay = uiState.selectedDayKey == null || item.dayKey == uiState.selectedDayKey
+            val q = uiState.searchQuery.trim()
             val matchesQuery = q.isEmpty() ||
                 item.displayName.contains(q, ignoreCase = true) ||
                 item.phoneNumber.contains(q, ignoreCase = true)
@@ -417,6 +640,11 @@ private fun HonorRecorderScreen(
 
     val groupedByDay = remember(filteredRecordings) {
         filteredRecordings.groupBy { it.dayKey }
+    }
+
+    val activePlayingItem = remember(visibleRecordings, uiState.playingFile) {
+        val pf = uiState.playingFile ?: return@remember null
+        visibleRecordings.firstOrNull { it.file == pf }
     }
 
     if (showDatePicker) {
@@ -431,7 +659,7 @@ private fun HonorRecorderScreen(
                             val utcFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
                                 timeZone = TimeZone.getTimeZone("UTC")
                             }
-                            selectedDayKey = utcFmt.format(Date(millis))
+                            viewModel.setSelectedDayKey(utcFmt.format(Date(millis)))
                         }
                         showDatePicker = false
                     }
@@ -449,92 +677,153 @@ private fun HonorRecorderScreen(
         }
     }
 
-    fun checkA11yEnabled(): Boolean {
-        val enabled = Settings.Secure.getString(
-            context.contentResolver,
-            Settings.Secure.ENABLED_ACCESSIBILITY_SERVICES
-        ).orEmpty()
-        return enabled.contains(context.packageName, ignoreCase = true)
-    }
-
-    var hasAllFilesAccess by remember {
-        mutableStateOf(if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager() else true)
-    }
-    var hasOverlayAccess by remember { mutableStateOf(Settings.canDrawOverlays(context)) }
-    var hasA11yAccess by remember { mutableStateOf(checkA11yEnabled()) }
-
-    val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner) {
-        val obs = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                hasAllFilesAccess = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager() else true
-                hasOverlayAccess = Settings.canDrawOverlays(context)
-                hasA11yAccess = checkA11yEnabled()
-                recordings = RecordingRepository.listRecordings(context)
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(obs)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(obs) }
-    }
-
     Scaffold(
         containerColor = MaterialTheme.colorScheme.background,
-        topBar = {
-            TopAppBar(
-                title = {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            modifier = Modifier
-                                .size(34.dp)
-                                .clip(RoundedCornerShape(10.dp))
-                                .background(
-                                    Brush.linearGradient(listOf(HonorCyan, HonorBlue, HonorBlueDeep))
-                                ),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                Icons.Rounded.GraphicEq,
-                                contentDescription = null,
-                                tint = Color.White,
-                                modifier = Modifier.size(20.dp)
-                            )
-                        }
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = stringResource(R.string.app_name),
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 20.sp,
-                                letterSpacing = (-0.3).sp
-                            )
-                            Text(
-                                text = stringResource(R.string.app_subtitle),
-                                fontSize = 11.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                            )
-                        }
-                    }
-                },
-                actions = {
-                    IconButton(onClick = { showSettings = !showSettings }) {
-                        Icon(
-                            Icons.Rounded.Tune,
-                            contentDescription = stringResource(R.string.cd_settings),
-                            tint = if (showSettings) HonorBlue else MaterialTheme.colorScheme.onSurface
-                        )
-                    }
-                    IconButton(onClick = {
-                        ShizukuBridge.refreshStatus()
-                        RecordingRepository.syncLegacyFilesToHonorCallLog(context)
-                        recordings = RecordingRepository.listRecordings(context)
-                    }) {
-                        Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh))
-                    }
-                },
-                colors = TopAppBarDefaults.topAppBarColors(
-                    containerColor = MaterialTheme.colorScheme.background
+        snackbarHost = {
+            SnackbarHost(hostState = snackbarHostState) { data ->
+                Snackbar(
+                    snackbarData = data,
+                    shape = RoundedCornerShape(16.dp),
+                    containerColor = Color(0xFF1F242D),
+                    contentColor = Color.White,
+                    actionColor = HonorCyan
                 )
-            )
+            }
+        },
+        bottomBar = {
+            if (activePlayingItem != null) {
+                BottomMiniPlayer(
+                    item = activePlayingItem,
+                    isPlaying = uiState.isPlaying,
+                    playbackSpeed = uiState.playbackSpeed,
+                    progress = uiState.playbackProgress,
+                    positionMs = uiState.playbackPosMs.toLong(),
+                    durationMs = if (uiState.playbackDurMs > 0) uiState.playbackDurMs.toLong() else activePlayingItem.durationMs,
+                    onTogglePlay = { viewModel.togglePlay(activePlayingItem.file) },
+                    onSeek = { frac -> viewModel.seekToFraction(frac) },
+                    onSkipBack10 = { viewModel.skipByMs(-10_000) },
+                    onSkipForward10 = { viewModel.skipByMs(10_000) },
+                    onCycleSpeed = { viewModel.cyclePlaybackSpeed() },
+                    onShare = { onShareFiles(listOf(activePlayingItem.file)) },
+                    onClose = { viewModel.stopPlayer() }
+                )
+            }
+        },
+        topBar = {
+            if (selectionMode) {
+                TopAppBar(
+                    navigationIcon = {
+                        IconButton(onClick = { viewModel.clearSelection() }) {
+                            Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.btn_cancel))
+                        }
+                    },
+                    title = {
+                        Text(
+                            text = stringResource(R.string.multiselect_count, uiState.selectedPaths.size),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 18.sp
+                        )
+                    },
+                    actions = {
+                        IconButton(onClick = { viewModel.selectAllVisible(filteredRecordings) }) {
+                            Icon(
+                                Icons.Rounded.DoneAll,
+                                contentDescription = stringResource(R.string.cd_select_all),
+                                tint = HonorBlue
+                            )
+                        }
+                        IconButton(onClick = {
+                            val selectedFiles = visibleRecordings
+                                .filter { it.file.absolutePath in uiState.selectedPaths }
+                                .map { it.file }
+                            onShareFiles(selectedFiles)
+                        }) {
+                            Icon(
+                                Icons.Rounded.Share,
+                                contentDescription = stringResource(R.string.cd_share)
+                            )
+                        }
+                        IconButton(onClick = {
+                            val selectedFiles = visibleRecordings
+                                .filter { it.file.absolutePath in uiState.selectedPaths }
+                                .map { it.file }
+                            viewModel.stageDelete(selectedFiles)
+                        }) {
+                            Icon(
+                                Icons.Rounded.DeleteOutline,
+                                contentDescription = stringResource(R.string.cd_delete),
+                                tint = HonorRed
+                            )
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
+                )
+            } else {
+                TopAppBar(
+                    title = {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(
+                                        Brush.linearGradient(listOf(HonorCyan, HonorBlue, HonorBlueDeep))
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Rounded.GraphicEq,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column {
+                                Text(
+                                    text = stringResource(R.string.app_name),
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 20.sp,
+                                    letterSpacing = (-0.3).sp
+                                )
+                                Text(
+                                    text = stringResource(R.string.app_subtitle),
+                                    fontSize = 11.sp,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                                )
+                            }
+                        }
+                    },
+                    actions = {
+                        IconButton(onClick = { showSettings = !showSettings }) {
+                            Icon(
+                                Icons.Rounded.Tune,
+                                contentDescription = stringResource(R.string.cd_settings),
+                                tint = if (showSettings) HonorBlue else MaterialTheme.colorScheme.onSurface
+                            )
+                        }
+                        IconButton(onClick = {
+                            ShizukuBridge.refreshStatus()
+                            viewModel.reloadRecordings(syncLegacy = true)
+                        }) {
+                            if (uiState.isLoadingRecordings) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    strokeWidth = 2.dp,
+                                    color = HonorBlue
+                                )
+                            } else {
+                                Icon(Icons.Rounded.Refresh, contentDescription = stringResource(R.string.cd_refresh))
+                            }
+                        }
+                    },
+                    colors = TopAppBarDefaults.topAppBarColors(
+                        containerColor = MaterialTheme.colorScheme.background
+                    )
+                )
+            }
         }
     ) { padding ->
         LazyColumn(
@@ -542,838 +831,172 @@ private fun HonorRecorderScreen(
                 .fillMaxSize()
                 .padding(padding),
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp)
+            verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            // 1. Premium MagicOS Gradient Hero Card
             item {
                 HonorHeroStatusCard(
                     shizukuStatus = shizukuStatus,
                     isRecording = recState.isRecording,
                     activeSource = recState.activeSource,
                     recordingStartMs = recState.recordingStartTimeMs,
-                    totalCount = recordings.size,
-                    onToggleManual = { CallRecorderForegroundService.toggleManualRecording(context) },
-                    onRequestPermission = { ShizukuBridge.requestPermission() },
-                    onOpenShizuku = onOpenShizuku
+                    totalCount = visibleRecordings.size,
+                    onToggleManual = { CallRecorderForegroundService.toggleManualRecording(context) }
                 )
             }
 
-            // Storage / Overlay / Accessibility permission prompts if needed
-            if (!hasAllFilesAccess) {
+            // Prompt if essential permissions (including READ_CONTACTS / All Files) are missing
+            if (!perms.hasBasicPermissions || !perms.hasAllFilesAccess) {
                 item {
                     PermissionPromptCard(
-                        title = stringResource(R.string.storage_title),
-                        subtitle = stringResource(R.string.storage_subtitle),
-                        onAllow = onOpenStorageSettings
-                    )
-                }
-            }
-            if (!hasOverlayAccess) {
-                item {
-                    PermissionPromptCard(
-                        title = stringResource(R.string.overlay_perm_title),
-                        subtitle = stringResource(R.string.overlay_perm_subtitle),
-                        onAllow = onOpenOverlaySettings
-                    )
-                }
-            }
-            if (!hasA11yAccess) {
-                item {
-                    PermissionPromptCard(
-                        title = stringResource(R.string.a11y_perm_title),
-                        subtitle = stringResource(R.string.a11y_perm_subtitle),
-                        onAllow = onOpenA11ySettings
+                        title = stringResource(R.string.setup_banner_title),
+                        subtitle = stringResource(R.string.setup_banner_sub),
+                        onAllow = { showWizard = true }
                     )
                 }
             }
 
-            // 2. Collapsible MagicOS Settings Section
-            item {
-                AnimatedVisibility(visible = showSettings) {
-                    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        Card(
-                            shape = RoundedCornerShape(24.dp),
-                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-                        ) {
-                            Column(modifier = Modifier.padding(vertical = 6.dp)) {
-                                MagicSettingRow(
-                                    icon = Icons.Rounded.Call,
-                                    iconTint = HonorBlue,
-                                    title = stringResource(R.string.setting_auto_record_title),
-                                    subtitle = stringResource(R.string.setting_auto_record_sub),
-                                    checked = autoRecord,
-                                    onCheckedChange = {
-                                        autoRecord = it
-                                        RecorderPrefs.setAutoRecordEnabled(context, it)
-                                    }
-                                )
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
-                                )
-                                MagicSettingRow(
-                                    icon = Icons.Rounded.Layers,
-                                    iconTint = Color(0xFF5856D6),
-                                    title = stringResource(R.string.setting_overlay_title),
-                                    subtitle = stringResource(R.string.setting_overlay_sub),
-                                    checked = showOverlay,
-                                    onCheckedChange = {
-                                        showOverlay = it
-                                        RecorderPrefs.setOverlayEnabled(context, it)
-                                    }
-                                )
-                                HorizontalDivider(
-                                    modifier = Modifier.padding(start = 62.dp, end = 16.dp),
-                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
-                                )
-                                MagicSettingRow(
-                                    icon = Icons.Rounded.Apps,
-                                    iconTint = HonorGreen,
-                                    title = stringResource(R.string.setting_voip_title),
-                                    subtitle = stringResource(R.string.setting_voip_sub),
-                                    checked = voipMaster,
-                                    onCheckedChange = {
-                                        voipMaster = it
-                                        RecorderPrefs.setVoipMasterEnabled(context, it)
-                                    }
-                                )
-                                AnimatedVisibility(visible = voipMaster) {
-                                    FlowRow(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(start = 16.dp, end = 16.dp, bottom = 12.dp),
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                        verticalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        SupportedVoipApps.all.forEach { app ->
-                                            val selected = voipEnabledMap[app.packageName] == true
-                                            FilterChip(
-                                                selected = selected,
-                                                onClick = {
-                                                    val next = !selected
-                                                    voipEnabledMap = voipEnabledMap.toMutableMap().apply {
-                                                        put(app.packageName, next)
-                                                    }
-                                                    RecorderPrefs.setVoipAppEnabled(context, app.packageName, next)
-                                                },
-                                                label = { Text(app.label, fontSize = 13.sp, fontWeight = FontWeight.Medium) },
-                                                shape = RoundedCornerShape(14.dp),
-                                                colors = FilterChipDefaults.filterChipColors(
-                                                    selectedContainerColor = HonorBlue.copy(alpha = 0.14f),
-                                                    selectedLabelColor = HonorBlue
-                                                ),
-                                                border = FilterChipDefaults.filterChipBorder(
-                                                    enabled = true,
-                                                    selected = selected,
-                                                    borderColor = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.12f),
-                                                    selectedBorderColor = HonorBlue.copy(alpha = 0.4f)
-                                                )
-                                            )
-                                        }
-                                    }
+            if (shizukuStatus != ShizukuStatus.READY && shizukuStatus != ShizukuStatus.CONNECTING) {
+                item {
+                    HdAudioUpgradeCard(
+                        shizukuStatus = shizukuStatus,
+                        onOpenGuide = { showShizukuGuide = true },
+                        onGrantPermission = { ShizukuBridge.requestPermission() }
+                    )
+                }
+            }
+
+            if (showSettings) {
+                item {
+                    AnimatedVisibility(visible = showSettings) {
+                        SettingsPanel(
+                            autoRecord = autoRecord,
+                            onAutoRecordChange = {
+                                autoRecord = it
+                                RecorderPrefs.setAutoRecordEnabled(context, it)
+                            },
+                            showOverlay = showOverlay,
+                            onShowOverlayChange = { next ->
+                                showOverlay = next
+                                RecorderPrefs.setOverlayEnabled(context, next)
+                                if (next && !perms.hasOverlayAccess) {
+                                    onOpenOverlaySettings()
                                 }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // 3. Search & Filter Header
-            item {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 4.dp, start = 4.dp, end = 4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = stringResource(R.string.section_recordings),
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
+                            },
+                            voipMaster = voipMaster,
+                            onVoipMasterChange = { next ->
+                                voipMaster = next
+                                RecorderPrefs.setVoipMasterEnabled(context, next)
+                                if (next && !perms.hasNotifListenerAccess) {
+                                    showWizard = true
+                                }
+                            },
+                            voipEnabledMap = voipEnabledMap,
+                            onVoipAppToggle = { pkg, next ->
+                                voipEnabledMap = voipEnabledMap.toMutableMap().apply { put(pkg, next) }
+                                RecorderPrefs.setVoipAppEnabled(context, pkg, next)
+                            },
+                            shizukuStatus = shizukuStatus,
+                            hasPlayStore = hasPlayStore,
+                            onOpenShizukuGuide = { showShizukuGuide = true },
+                            onOpenShizuku = onOpenShizuku,
+                            onOpenWizard = { showWizard = true },
+                            currentVersion = uiState.currentVersion,
+                            updateState = uiState.updateState,
+                            isCheckingUpdate = uiState.isCheckingUpdate,
+                            isDownloadingUpdate = uiState.isDownloadingUpdate,
+                            downloadProgress = uiState.downloadProgress,
+                            onCheckOrInstallUpdate = { viewModel.checkOrInstallUpdate(onOpenUrl) }
                         )
-                        Surface(
-                            shape = RoundedCornerShape(12.dp),
-                            color = HonorBlue.copy(alpha = 0.12f)
-                        ) {
-                            Text(
-                                text = "${filteredRecordings.size}",
-                                color = HonorBlue,
-                                fontWeight = FontWeight.Bold,
-                                fontSize = 12.sp,
-                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
-                            )
-                        }
-                    }
-
-                    // Search Box
-                    OutlinedTextField(
-                        value = searchQuery,
-                        onValueChange = { searchQuery = it },
-                        modifier = Modifier.fillMaxWidth(),
-                        placeholder = {
-                            Text(
-                                stringResource(R.string.search_placeholder),
-                                fontSize = 14.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.45f)
-                            )
-                        },
-                        leadingIcon = {
-                            Icon(
-                                Icons.Rounded.Search,
-                                contentDescription = null,
-                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.5f)
-                            )
-                        },
-                        trailingIcon = {
-                            if (searchQuery.isNotEmpty()) {
-                                IconButton(onClick = { searchQuery = "" }) {
-                                    Icon(Icons.Rounded.Close, contentDescription = stringResource(R.string.cd_clear_search))
-                                }
-                            }
-                        },
-                        singleLine = true,
-                        shape = RoundedCornerShape(18.dp),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedContainerColor = MaterialTheme.colorScheme.surface,
-                            unfocusedContainerColor = MaterialTheme.colorScheme.surface,
-                            focusedBorderColor = HonorBlue,
-                            unfocusedBorderColor = Color.Transparent
-                        )
-                    )
-
-                    // Filter Chips
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        RecordingFilter.entries.forEach { filter ->
-                            val selected = activeFilter == filter
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selected) HonorBlue else MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.clickable { activeFilter = filter }
-                            ) {
-                                Text(
-                                    text = stringResource(filter.labelRes),
-                                    color = if (selected) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 13.sp,
-                                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)
-                                )
-                            }
-                        }
-                    }
-
-                    // Horizontal Left-Right Date Strip + Calendar Date Picker
-                    LazyRow(
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        // Calendar Picker Button
-                        item {
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (selectedDayKey != null) HonorBlue.copy(alpha = 0.14f) else MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.clickable { showDatePicker = true }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.CalendarMonth,
-                                        contentDescription = stringResource(R.string.cd_pick_date),
-                                        tint = HonorBlue,
-                                        modifier = Modifier.size(18.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        // "All Dates" chip
-                        item {
-                            val allSelected = selectedDayKey == null
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (allSelected) HonorBlue else MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.clickable { selectedDayKey = null }
-                            ) {
-                                Text(
-                                    text = stringResource(R.string.filter_all_dates),
-                                    color = if (allSelected) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.75f),
-                                    fontWeight = FontWeight.Medium,
-                                    fontSize = 12.sp,
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                )
-                            }
-                        }
-
-                        // If user picked a calendar date with 0 recordings, still show it as active chip
-                        if (selectedDayKey != null && availableDays.none { it.first == selectedDayKey }) {
-                            item {
-                                Surface(
-                                    shape = RoundedCornerShape(14.dp),
-                                    color = HonorBlue,
-                                    modifier = Modifier.clickable { selectedDayKey = null }
-                                ) {
-                                    Text(
-                                        text = "${selectedDayKey} (0)",
-                                        color = Color.White,
-                                        fontWeight = FontWeight.Medium,
-                                        fontSize = 12.sp,
-                                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp)
-                                    )
-                                }
-                            }
-                        }
-
-                        // Scrollable day pills (newest -> oldest)
-                        items(availableDays, key = { it.first }) { (dayKey, shortLabel, count) ->
-                            val isDaySelected = selectedDayKey == dayKey
-                            Surface(
-                                shape = RoundedCornerShape(14.dp),
-                                color = if (isDaySelected) HonorBlue else MaterialTheme.colorScheme.surface,
-                                modifier = Modifier.clickable {
-                                    selectedDayKey = if (isDaySelected) null else dayKey
-                                }
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Text(
-                                        text = shortLabel,
-                                        color = if (isDaySelected) Color.White else MaterialTheme.colorScheme.onSurface,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = 12.sp
-                                    )
-                                    Spacer(Modifier.width(5.dp))
-                                    Text(
-                                        text = "$count",
-                                        color = if (isDaySelected) Color.White.copy(alpha = 0.85f) else HonorBlue,
-                                        fontWeight = FontWeight.Bold,
-                                        fontSize = 11.sp
-                                    )
-                                }
-                            }
-                        }
                     }
                 }
             }
 
-            // 4. Recordings List
+            item {
+                RecordingsFilterHeader(
+                    filteredCount = filteredRecordings.size,
+                    searchQuery = uiState.searchQuery,
+                    onSearchQueryChange = { viewModel.setSearchQuery(it) },
+                    activeFilter = uiState.activeFilter,
+                    onFilterChange = { viewModel.setActiveFilter(it) },
+                    selectedDayKey = uiState.selectedDayKey,
+                    availableDays = availableDays,
+                    onSelectDayKey = { viewModel.setSelectedDayKey(it) },
+                    onOpenDatePicker = { showDatePicker = true }
+                )
+            }
+
             if (filteredRecordings.isEmpty()) {
                 item {
-                    Card(
-                        shape = RoundedCornerShape(24.dp),
-                        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(32.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(56.dp)
-                                    .clip(CircleShape)
-                                    .background(HonorBlue.copy(alpha = 0.1f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    Icons.Rounded.Mic,
-                                    contentDescription = null,
-                                    tint = HonorBlue,
-                                    modifier = Modifier.size(28.dp)
-                                )
-                            }
-                            Spacer(Modifier.height(12.dp))
-                            Text(
-                                if (searchQuery.isNotEmpty()) stringResource(R.string.empty_search) else stringResource(R.string.empty_recordings),
-                                fontWeight = FontWeight.SemiBold,
-                                fontSize = 15.sp
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                stringResource(R.string.empty_recordings_sub),
-                                fontSize = 12.sp,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                            )
-                        }
-                    }
+                    EmptyRecordingsCard(hasActiveSearch = uiState.searchQuery.isNotEmpty())
                 }
             } else {
                 groupedByDay.forEach { (dayKey, dayItems) ->
                     item(key = "header_$dayKey") {
+                        val allDayChecked = selectionMode && dayItems.all { it.file.absolutePath in uiState.selectedPaths }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .padding(top = 4.dp, start = 4.dp, end = 4.dp),
-                            verticalAlignment = Alignment.CenterVertically
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.SpaceBetween
                         ) {
-                            Text(
-                                text = dayItems.first().dayFullLabel,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                            )
-                            Spacer(Modifier.width(6.dp))
-                            Text(
-                                text = "• ${dayItems.size}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                color = HonorBlue
-                            )
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = dayItems.first().dayFullLabel,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
+                                )
+                                Spacer(Modifier.width(6.dp))
+                                Text(
+                                    text = "• ${dayItems.size}",
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Medium,
+                                    color = HonorBlue
+                                )
+                            }
+
+                            if (selectionMode) {
+                                Surface(
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = if (allDayChecked) HonorBlue else HonorBlue.copy(alpha = 0.12f),
+                                    modifier = Modifier.clickable { viewModel.toggleDaySelection(dayItems) }
+                                ) {
+                                    Text(
+                                        text = if (allDayChecked) {
+                                            stringResource(R.string.btn_deselect_day)
+                                        } else {
+                                            stringResource(R.string.btn_select_day)
+                                        },
+                                        fontSize = 11.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        color = if (allDayChecked) Color.White else HonorBlue,
+                                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 4.dp)
+                                    )
+                                }
+                            }
                         }
                     }
                     items(dayItems, key = { it.file.absolutePath }) { item ->
-                        val isThisSelected = playingFile == item.file
+                        val isActiveInPlayer = uiState.playingFile == item.file
+                        val isChecked = item.file.absolutePath in uiState.selectedPaths
                         RecordingItemCard(
                             item = item,
-                            isSelected = isThisSelected,
-                            isPlaying = isThisSelected && isPlaying,
-                            progress = if (isThisSelected) playbackProgress else 0f,
-                            positionMs = if (isThisSelected) playbackPosMs.toLong() else 0L,
-                            durationMs = if (isThisSelected && playbackDurMs > 0) playbackDurMs.toLong() else item.durationMs,
-                            onTogglePlay = { togglePlay(item.file) },
-                            onSeek = { frac ->
-                                player?.let { mp ->
-                                    val target = (frac * mp.duration).toInt()
-                                    mp.seekTo(target)
-                                    playbackPosMs = target
-                                    playbackProgress = frac
-                                }
-                            },
-                            onShare = { onShareFile(item.file) },
-                            onDelete = {
-                                if (playingFile == item.file) stopPlayer()
-                                item.file.delete()
-                                recordings = RecordingRepository.listRecordings(context)
-                            }
+                            isActiveInPlayer = isActiveInPlayer,
+                            isPlaying = isActiveInPlayer && uiState.isPlaying,
+                            selectionMode = selectionMode,
+                            isChecked = isChecked,
+                            onTogglePlay = { viewModel.togglePlay(item.file) },
+                            onToggleSelect = { viewModel.toggleSelection(item.file) },
+                            onLongPressSelect = { viewModel.toggleSelection(item.file) },
+                            onShare = { onShareFiles(listOf(item.file)) },
+                            onDelete = { viewModel.stageDelete(listOf(item.file)) }
                         )
                     }
                 }
             }
 
-            item { Spacer(Modifier.height(28.dp)) }
-        }
-    }
-}
-
-@Composable
-private fun HonorHeroStatusCard(
-    shizukuStatus: ShizukuStatus,
-    isRecording: Boolean,
-    activeSource: String,
-    recordingStartMs: Long,
-    totalCount: Int,
-    onToggleManual: () -> Unit,
-    onRequestPermission: () -> Unit,
-    onOpenShizuku: () -> Unit
-) {
-    var elapsedSec by remember { mutableIntStateOf(0) }
-    LaunchedEffect(isRecording, recordingStartMs) {
-        while (isRecording && recordingStartMs > 0L) {
-            elapsedSec = ((System.currentTimeMillis() - recordingStartMs) / 1000L).toInt().coerceAtLeast(0)
-            delay(500L)
-        }
-        if (!isRecording) elapsedSec = 0
-    }
-
-    val gradient = when {
-        isRecording -> listOf(HonorRed, HonorRedDeep)
-        shizukuStatus == ShizukuStatus.READY -> listOf(Color(0xFF0A84FF), HonorBlueDeep)
-        else -> listOf(Color(0xFF3A4454), Color(0xFF1E2430))
-    }
-
-    Box(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(26.dp))
-            .background(Brush.linearGradient(gradient))
-            .padding(20.dp)
-    ) {
-        Column {
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.SpaceBetween
-            ) {
-                Surface(
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color.White.copy(alpha = 0.18f)
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = when {
-                                isRecording -> Icons.Rounded.FiberManualRecord
-                                shizukuStatus == ShizukuStatus.READY -> Icons.Rounded.CheckCircle
-                                else -> Icons.Rounded.Settings
-                            },
-                            contentDescription = null,
-                            tint = if (isRecording) Color(0xFFFFD60A) else Color.White,
-                            modifier = Modifier.size(14.dp)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Text(
-                            text = when {
-                                isRecording -> stringResource(
-                                    R.string.badge_recording,
-                                    String.format(Locale.US, "%02d:%02d", elapsedSec / 60, elapsedSec % 60)
-                                )
-                                shizukuStatus == ShizukuStatus.READY -> stringResource(R.string.badge_modem_ready)
-                                shizukuStatus == ShizukuStatus.NEED_PERMISSION -> stringResource(R.string.badge_need_shizuku_perm)
-                                else -> stringResource(R.string.badge_shizuku_off)
-                            },
-                            color = Color.White,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.5.sp
-                        )
-                    }
-                }
-
-                // Quick Manual Record Pill
-                Surface(
-                    shape = RoundedCornerShape(18.dp),
-                    color = Color.White,
-                    modifier = Modifier.clickable { onToggleManual() }
-                ) {
-                    Row(
-                        modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Icon(
-                            imageVector = if (isRecording) Icons.Rounded.Stop else Icons.Rounded.Mic,
-                            contentDescription = null,
-                            tint = if (isRecording) HonorRed else HonorBlue,
-                            modifier = Modifier.size(16.dp)
-                        )
-                        Spacer(Modifier.width(4.dp))
-                        Text(
-                            text = if (isRecording) stringResource(R.string.btn_stop) else stringResource(R.string.btn_record_now),
-                            color = if (isRecording) HonorRed else HonorBlue,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 12.sp
-                        )
-                    }
-                }
-            }
-
-            Spacer(Modifier.height(16.dp))
-
-            Text(
-                text = when {
-                    isRecording -> stringResource(R.string.hero_title_recording, activeSource)
-                    shizukuStatus == ShizukuStatus.READY -> stringResource(R.string.hero_title_ready)
-                    else -> stringResource(R.string.hero_title_start_shizuku)
-                },
-                color = Color.White,
-                fontWeight = FontWeight.Bold,
-                fontSize = 20.sp
-            )
-
-            Spacer(Modifier.height(4.dp))
-
-            Text(
-                text = stringResource(R.string.hero_subtitle, totalCount),
-                color = Color.White.copy(alpha = 0.82f),
-                fontSize = 12.sp
-            )
-
-            if (shizukuStatus == ShizukuStatus.NEED_PERMISSION) {
-                Spacer(Modifier.height(14.dp))
-                Button(
-                    onClick = onRequestPermission,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(stringResource(R.string.btn_grant_shizuku), color = HonorBlue, fontWeight = FontWeight.Bold)
-                }
-            } else if (shizukuStatus == ShizukuStatus.NOT_RUNNING) {
-                Spacer(Modifier.height(14.dp))
-                Button(
-                    onClick = onOpenShizuku,
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color.White),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
-                    Text(stringResource(R.string.btn_open_shizuku), color = HonorBlueDeep, fontWeight = FontWeight.Bold)
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun MagicSettingRow(
-    icon: ImageVector,
-    iconTint: Color,
-    title: String,
-    subtitle: String,
-    checked: Boolean,
-    onCheckedChange: (Boolean) -> Unit
-) {
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable { onCheckedChange(!checked) }
-            .padding(horizontal = 16.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Box(
-            modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(11.dp))
-                .background(iconTint.copy(alpha = 0.13f)),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(icon, contentDescription = null, tint = iconTint, modifier = Modifier.size(20.dp))
-        }
-        Spacer(Modifier.width(12.dp))
-        Column(Modifier.weight(1f)) {
-            Text(title, fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
-            Text(
-                subtitle,
-                fontSize = 12.sp,
-                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.58f)
-            )
-        }
-        Spacer(Modifier.width(8.dp))
-        Switch(
-            checked = checked,
-            onCheckedChange = onCheckedChange,
-            colors = SwitchDefaults.colors(
-                checkedThumbColor = Color.White,
-                checkedTrackColor = HonorBlue
-            )
-        )
-    }
-}
-
-@Composable
-private fun RecordingItemCard(
-    item: CallRecordingItem,
-    isSelected: Boolean,
-    isPlaying: Boolean,
-    progress: Float,
-    positionMs: Long,
-    durationMs: Long,
-    onTogglePlay: () -> Unit,
-    onSeek: (Float) -> Unit,
-    onShare: () -> Unit,
-    onDelete: () -> Unit
-) {
-    val avatarColor = remember(item.displayName) {
-        AvatarColors[abs(item.displayName.hashCode()) % AvatarColors.size]
-    }
-    val initial = remember(item.displayName) {
-        item.displayName.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "#"
-    }
-
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
-    ) {
-        Column(modifier = Modifier.padding(14.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                // Play/Avatar Button
-                Box(
-                    modifier = Modifier
-                        .size(46.dp)
-                        .clip(CircleShape)
-                        .background(
-                            if (isSelected) HonorBlue else avatarColor.copy(alpha = 0.14f)
-                        )
-                        .clickable { onTogglePlay() },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (isSelected) {
-                        Icon(
-                            imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                            contentDescription = if (isPlaying) stringResource(R.string.cd_pause) else stringResource(R.string.cd_play),
-                            tint = Color.White,
-                            modifier = Modifier.size(24.dp)
-                        )
-                    } else {
-                        Text(
-                            text = initial,
-                            color = avatarColor,
-                            fontWeight = FontWeight.Bold,
-                            fontSize = 18.sp
-                        )
-                    }
-                }
-
-                Spacer(Modifier.width(12.dp))
-
-                Column(
-                    modifier = Modifier
-                        .weight(1f)
-                        .clickable { onTogglePlay() }
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = item.displayName,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = 15.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                            modifier = Modifier.weight(1f, fill = false)
-                        )
-                        if (item.isCallLogLinked) {
-                            Spacer(Modifier.width(6.dp))
-                            Surface(
-                                shape = RoundedCornerShape(6.dp),
-                                color = HonorGreen.copy(alpha = 0.14f)
-                            ) {
-                                Row(
-                                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Icon(
-                                        Icons.Rounded.History,
-                                        contentDescription = null,
-                                        tint = HonorGreen,
-                                        modifier = Modifier.size(10.dp)
-                                    )
-                                    Spacer(Modifier.width(2.dp))
-                                    Text(
-                                        text = stringResource(R.string.badge_call_log),
-                                        color = HonorGreen,
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    if (item.phoneNumber.isNotBlank() && item.phoneNumber != item.displayName) {
-                        Text(
-                            text = item.phoneNumber,
-                            fontSize = 12.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                        )
-                    }
-
-                    Spacer(Modifier.height(2.dp))
-
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            text = "${item.dateLabel}  •  ${RecordingRepository.formatDuration(item.durationMs)}  •  ${RecordingRepository.formatSize(item.sizeBytes)}",
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.52f)
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Surface(
-                            shape = RoundedCornerShape(5.dp),
-                            color = HonorBlue.copy(alpha = 0.1f)
-                        ) {
-                            Text(
-                                text = item.file.extension.uppercase(Locale.US),
-                                color = HonorBlue,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp)
-                            )
-                        }
-                    }
-                }
-
-                IconButton(onClick = onShare) {
-                    Icon(
-                        Icons.Rounded.Share,
-                        contentDescription = stringResource(R.string.cd_share),
-                        tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f),
-                        modifier = Modifier.size(20.dp)
-                    )
-                }
-                IconButton(onClick = onDelete) {
-                    Icon(
-                        Icons.Rounded.DeleteOutline,
-                        contentDescription = stringResource(R.string.cd_delete),
-                        tint = HonorRed.copy(alpha = 0.8f),
-                        modifier = Modifier.size(21.dp)
-                    )
-                }
-            }
-
-            AnimatedVisibility(visible = isSelected) {
-                Column(modifier = Modifier.padding(top = 6.dp)) {
-                    Slider(
-                        value = progress,
-                        onValueChange = onSeek,
-                        colors = SliderDefaults.colors(
-                            thumbColor = HonorBlue,
-                            activeTrackColor = HonorBlue,
-                            inactiveTrackColor = HonorBlue.copy(alpha = 0.18f)
-                        )
-                    )
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 4.dp),
-                        horizontalArrangement = Arrangement.SpaceBetween
-                    ) {
-                        Text(
-                            text = RecordingRepository.formatDuration(positionMs),
-                            fontSize = 11.sp,
-                            color = HonorBlue,
-                            fontWeight = FontWeight.Medium
-                        )
-                        Text(
-                            text = RecordingRepository.formatDuration(durationMs),
-                            fontSize = 11.sp,
-                            color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f)
-                        )
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun PermissionPromptCard(
-    title: String,
-    subtitle: String,
-    onAllow: () -> Unit
-) {
-    Card(
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = HonorOrange)
-            Spacer(Modifier.width(12.dp))
-            Column(Modifier.weight(1f)) {
-                Text(title, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
-                Text(
-                    subtitle,
-                    fontSize = 12.sp,
-                    color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.65f)
-                )
-            }
-            Spacer(Modifier.width(8.dp))
-            Button(
-                onClick = onAllow,
-                colors = ButtonDefaults.buttonColors(containerColor = HonorBlue),
-                shape = RoundedCornerShape(14.dp)
-            ) {
-                Text(stringResource(R.string.btn_allow), color = Color.White, fontSize = 13.sp)
-            }
+            item { Spacer(Modifier.height(24.dp)) }
         }
     }
 }

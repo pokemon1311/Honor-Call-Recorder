@@ -16,14 +16,17 @@
     <string name="badge_recording">ENREGISTREMENT • %1$s</string>
     <string name="badge_modem_ready">MODEM NATIF ACTIF</string>
     <string name="badge_need_shizuku_perm">AUTORISATION SHIZUKU REQUISE</string>
+    <string name="badge_shizuku_missing">SHIZUKU NON INSTALLÉ</string>
     <string name="badge_shizuku_off">SHIZUKU INACTIF</string>
     <string name="btn_record_now">Enregistrer</string>
     <string name="btn_stop">Arrêter</string>
     <string name="hero_title_recording">Enregistrement actif (%1$s)</string>
     <string name="hero_title_ready">Prêt à enregistrer les appels</string>
+    <string name="hero_title_install_shizuku">Installer Shizuku pour l\'audio modem</string>
     <string name="hero_title_start_shizuku">Lancez Shizuku pour l\'audio modem</string>
     <string name="hero_subtitle">Lié au Journal Honor (@) • Sounds/CallRecord • %1$d fichiers</string>
     <string name="btn_grant_shizuku">Autoriser Shizuku</string>
+    <string name="btn_install_shizuku">Installer Shizuku</string>
     <string name="btn_open_shizuku">Ouvrir Shizuku</string>
 
     <string name="storage_title">Accès à Sounds/CallRecord</string>
@@ -32,6 +35,9 @@
     <string name="overlay_perm_subtitle">Requis pour afficher la capsule flottante Honor pendant un appel.</string>
     <string name="a11y_perm_title">Service d\'accessibilité</string>
     <string name="a11y_perm_subtitle">Fiabilise l\'enregistrement automatique et détecte les appels VoIP.</string>
+    <string name="notif_listener_label">Enregistreur (VoIP &amp; nom)</string>
+    <string name="notif_perm_title">Accès aux notifications (VoIP)</string>
+    <string name="notif_perm_subtitle">Détecte les appels WhatsApp/Viber/Telegram et le nom sans Accessibilité (sûr pour les banques).</string>
     <string name="btn_allow">Autoriser</string>
 
     <string name="setting_auto_record_title">Enregistrement automatique</string>
@@ -40,6 +46,19 @@
     <string name="setting_overlay_sub">Capsule flottante avec minuteur pendant l\'appel</string>
     <string name="setting_voip_title">Appels d\'applications (VoIP)</string>
     <string name="setting_voip_sub">Enregistrer automatiquement les messageries sélectionnées</string>
+    <string name="setting_shizuku_title">Service Shizuku</string>
+    <string name="setting_shizuku_play">Non installé • Ouvre Google Play</string>
+    <string name="setting_shizuku_github">Non installé • Ouvre GitHub</string>
+    <string name="setting_shizuku_installed">Installé • Appuyez pour ouvrir</string>
+    <string name="setting_update_title">Vérifier les mises à jour</string>
+    <string name="setting_update_sub_idle">Version v%1$s • GitHub Releases</string>
+    <string name="setting_update_checking">Vérification GitHub…</string>
+    <string name="setting_update_uptodate">À jour (v%1$s)</string>
+    <string name="setting_update_available">Mise à jour disponible : v%1$s</string>
+    <string name="setting_update_downloading">Téléchargement… %1$d%%</string>
+    <string name="setting_update_error">Échec de la vérification</string>
+    <string name="btn_update_install">Mettre à jour</string>
+    <string name="btn_update_check">Vérifier</string>
 
     <string name="section_recordings">Appels enregistrés</string>
     <string name="search_placeholder">Rechercher par nom ou numéro…</string>
@@ -64,4 +83,82 @@
     <string name="notif_error">Erreur d\'enregistrement : %1$s</string>
     <string name="notif_saved">Enregistré dans Sounds/CallRecord</string>
     <string name="overlay_record">Enreg.</string>
+
+    <string name="badge_standard_ready">PRÊT • AUDIO STANDARD</string>
+    <string name="hd_promo_title">Audio HD cristallin de l\'interlocuteur ? (2 min)</string>
+    <string name="hd_promo_sub">Les appels sont déjà enregistrés. Suivez le guide MagicOS en 3 étapes pour activer l\'audio modem HD.</string>
+    <string name="hd_promo_btn_guide">Guide HD</string>
+    <string name="setup_banner_title">Terminer les autorisations</string>
+    <string name="setup_banner_sub">Appuyez pour ouvrir l\'assistant rapide en 1 clic.</string>
+    <string name="setting_wizard_title">Assistant de configuration</string>
+    <string name="setting_wizard_sub">Vérifier les autorisations en 4 étapes</string>
+    <string name="btn_wizard_open">Ouvrir</string>
+    <string name="btn_shizuku_guide">Guide HD</string>
+
+    <string name="wiz_step_counter">Étape %1$d sur 4</string>
+    <string name="wiz_skip">Passer pour l\'instant</string>
+    <string name="wiz_step1_title">Accès appels et microphone</string>
+    <string name="wiz_step1_desc">Appuyez sur le bouton ci-dessous et choisissez Autoriser pour détecter les appels, les contacts et enregistrer l\'audio.</string>
+    <string name="wiz_step1_item_mic">Microphone et état d\'appel</string>
+    <string name="wiz_step1_item_contacts">Journal d\'appels et contacts</string>
+    <string name="wiz_step1_item_notif">Notification d\'enregistrement actif</string>
+    <string name="wiz_step1_btn">Autoriser les permissions de base</string>
+    <string name="wiz_step1_btn_settings">Ouvrir les permissions</string>
+
+    <string name="wiz_step2_title">Protection en arrière-plan</string>
+    <string name="wiz_step2_desc">Empêche le système d\'arrêter l\'enregistrement pendant un appel. Une seule confirmation : appuyez sur Autoriser.</string>
+    <string name="wiz_step2_btn">Autoriser en arrière-plan</string>
+
+    <string name="wiz_step3_title">Dossier CallRecord et capsule flottante</string>
+    <string name="wiz_step3_desc">Ouvre directement l\'interrupteur de notre application (sans chercher parmi 150 apps). Activez-le puis revenez.</string>
+    <string name="wiz_step3_item_files">Enregistrer dans Sounds/CallRecord</string>
+    <string name="wiz_step3_item_overlay">Capsule flottante Honor en appel</string>
+    <string name="wiz_step3_btn_files">1. Autoriser Sounds/CallRecord</string>
+    <string name="wiz_step3_btn_overlay">2. Autoriser le bouton flottant</string>
+    <string name="wiz_step3_skip_overlay">Continuer sans bouton flottant</string>
+
+    <string name="wiz_step4_title">Appels WhatsApp, Viber et VoIP</string>
+    <string name="wiz_step4_desc">Détecte les appels VoIP via les notifications — 100 % compatible avec les applications bancaires (sans Accessibilité).</string>
+    <string name="wiz_restricted_badge">ASTUCE ANDROID 13+ (BOUTON GRISÉ)</string>
+    <string name="wiz_restricted_title">Interrupteur grisé (« Paramètre restreint ») ?</string>
+    <string name="wiz_restricted_steps">1. Appuyez sur « Débloquer les paramètres restreints »\n2. Appuyez sur les 3 points (⋮) en haut à droite\n3. Choisissez « Autoriser les paramètres restreints »</string>
+    <string name="wiz_restricted_mock_menu">Autoriser les paramètres restreints</string>
+    <string name="wiz_restricted_btn">1. Débloquer paramètres restreints (Info ⋮)</string>
+    <string name="wiz_step4_btn">Activer l\'accès aux notifications VoIP</string>
+    <string name="wiz_step4_skip">Terminer (Appels normaux prêts)</string>
+
+    <string name="shz_guide_header">Audio Modem HD • Guide MagicOS</string>
+    <string name="shz_guide_slide_counter">Étape %1$d sur 3</string>
+    <string name="shz_slide1_title">1. Shizuku et Mode développeur</string>
+    <string name="shz_slide1_path">Paramètres  →  À propos du téléphone  →  7× Numéro de build</string>
+    <string name="shz_slide1_body">Installez Shizuku, ouvrez À propos du téléphone et touchez 7 fois « Numéro de build » pour activer le mode développeur.</string>
+    <string name="shz_slide1_installed">Shizuku est installé</string>
+    <string name="shz_slide1_btn_about">Ouvrir « À propos du téléphone »</string>
+
+    <string name="shz_slide2_title">2. Débogage sans fil et code</string>
+    <string name="shz_slide2_path">Système et mises à jour  →  Options développeur  →  Débogage sans fil  →  Associer avec code</string>
+    <string name="shz_slide2_body">Connectez le Wi-Fi (pour l\'association). Activez Débogage sans fil, touchez le texte et choisissez « Associer l\'appareil avec un code » (6 chiffres).</string>
+    <string name="shz_slide2_legacy_note">Anciens Huawei / Android 10 sans débogage sans fil : lancez Shizuku une fois par câble USB sur PC.</string>
+    <string name="shz_slide2_btn_dev">Ouvrir les Options développeur</string>
+
+    <string name="shz_slide3_title">3. Associer et activer l\'audio HD</string>
+    <string name="shz_slide3_path">Shizuku  →  Pairing (code 6 chiffres)  →  Start  →  Autoriser HD</string>
+    <string name="shz_slide3_body">Dans Shizuku touchez Pairing, entrez le code dans la notification Shizuku puis appuyez sur Start. Revenez ici et autorisez !</string>
+    <string name="shz_slide3_ready">Audio Modem HD actif !</string>
+    <string name="shz_btn_next">Suivant</string>
+    <string name="shz_btn_back">Retour</string>
+    <string name="shz_btn_done">Terminé</string>
+
+    <string name="snackbar_deleted_one">Enregistrement supprimé</string>
+    <string name="snackbar_deleted_many">%1$d enregistrements supprimés</string>
+    <string name="btn_undo">Annuler</string>
+    <string name="multiselect_count">%1$d sélectionnés</string>
+    <string name="btn_select_day">Choisir jour</string>
+    <string name="btn_deselect_day">Désélectionner</string>
+    <string name="cd_select_all">Tout sélectionner</string>
+    <string name="cd_skip_back">Reculer de 10 s</string>
+    <string name="cd_skip_forward">Avancer de 10 s</string>
+    <string name="badge_gsm">GSM</string>
+    <string name="badge_hd">HD</string>
+    <string name="badge_mic">MIC</string>
 </resources>

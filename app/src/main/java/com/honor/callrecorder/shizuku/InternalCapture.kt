@@ -15,6 +15,7 @@ import android.os.Process
 import android.util.Log
 import java.io.File
 import java.io.RandomAccessFile
+import java.lang.reflect.InvocationTargetException
 
 /**
  * Captures every internal sound the device plays (all app media, VoIP calls, notifications, ...)
@@ -179,7 +180,7 @@ class InternalCapture(
                 thread = Thread({ captureLoop() }, "InternalCaptureLoop").apply { start() }
                 Log.i(
                     TAG,
-                    "Started internal capture ${att.rate}Hz x${att.channels} mic=${mic != null} -> $outputPath"
+                    "Started internal capture ${att.rate}Hz x${att.channels} mic=${mic != null}"
                 )
                 return activeSourceName
             } catch (t: Throwable) {
@@ -208,7 +209,11 @@ class InternalCapture(
         thread = null
         cleanup()
         activeSourceName = ""
-        Log.i(TAG, "Internal capture stopped -> $outputPath")
+        val outFile = File(outputPath)
+        if (outFile.exists() && outFile.length() <= 44L) {
+            outFile.delete()
+        }
+        Log.i(TAG, "Internal capture stopped")
     }
 
     private fun cleanup() {
@@ -250,15 +255,30 @@ class InternalCapture(
             val stub = Class.forName("android.media.projection.IMediaProjectionManager\$Stub")
             val iface = Class.forName("android.media.projection.IMediaProjectionManager")
             val proxy = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
-            val create = iface.getMethod(
-                "createProjection",
-                Integer.TYPE,
-                String::class.java,
-                Integer.TYPE,
-                java.lang.Boolean.TYPE,
-                Integer.TYPE
-            )
-            val iProjection = create.invoke(proxy, Process.myUid(), SHELL_PACKAGE, 0, false, 0)
+
+            // Android 14+ (API 34+) uses 5-arg createProjection(..., displayId),
+            // whereas Android 10–13 (API 29–33) uses 4-arg createProjection(uid, pkg, type, permanentGrant).
+            val iProjection = try {
+                val create5 = iface.getMethod(
+                    "createProjection",
+                    Integer.TYPE,
+                    String::class.java,
+                    Integer.TYPE,
+                    java.lang.Boolean.TYPE,
+                    Integer.TYPE
+                )
+                create5.invoke(proxy, Process.myUid(), SHELL_PACKAGE, 0, false, 0)
+            } catch (_: NoSuchMethodException) {
+                val create4 = iface.getMethod(
+                    "createProjection",
+                    Integer.TYPE,
+                    String::class.java,
+                    Integer.TYPE,
+                    java.lang.Boolean.TYPE
+                )
+                create4.invoke(proxy, Process.myUid(), SHELL_PACKAGE, 0, false)
+            }
+
             if (iProjection == null) {
                 Log.w(TAG, "createProjection returned null")
                 return null
@@ -275,14 +295,19 @@ class InternalCapture(
                 Log.w(TAG, "MediaProjectionManager is null")
                 return null
             }
-            // Intent.putExtra(String, IBinder) is hidden from the SDK stubs, call it reflectively
             val data = Intent()
             Intent::class.java
                 .getMethod("putExtra", String::class.java, IBinder::class.java)
                 .invoke(data, "android.media.projection.extra.EXTRA_MEDIA_PROJECTION", token)
             mpm.getMediaProjection(-1, data)
+        } catch (e: InvocationTargetException) {
+            Log.w(TAG, "createProjection target error: ${e.targetException?.javaClass?.simpleName}: ${e.targetException?.message}")
+            null
+        } catch (e: NoSuchMethodException) {
+            Log.w(TAG, "createProjection signature unsupported on this API: ${e.message}")
+            null
         } catch (t: Throwable) {
-            Log.w(TAG, "createProjection failed: ${t?.javaClass?.simpleName}: ${t?.message}")
+            Log.w(TAG, "createProjection failed: ${t.javaClass.simpleName}: ${t.message}")
             null
         }
     }
@@ -293,44 +318,83 @@ class InternalCapture(
         format: AudioFormat,
         bufBytes: Int
     ): AudioRecord {
-        val mixClass = Class.forName("android.media.audiopolicy.AudioMix")
-        val policyClass = Class.forName("android.media.audiopolicy.AudioPolicy")
-        val createAudioMix = AudioPlaybackCaptureConfiguration::class.java
-            .getDeclaredMethod("createAudioMix", AudioFormat::class.java)
-        createAudioMix.isAccessible = true
-        val mix = createAudioMix.invoke(captureConfig, format)
-            ?: throw IllegalStateException("createAudioMix returned null")
+        try {
+            val mixClass = Class.forName("android.media.audiopolicy.AudioMix")
+            val policyClass = Class.forName("android.media.audiopolicy.AudioPolicy")
+            val createAudioMix = AudioPlaybackCaptureConfiguration::class.java
+                .getDeclaredMethod("createAudioMix", AudioFormat::class.java)
+            createAudioMix.isAccessible = true
+            val mix = createAudioMix.invoke(captureConfig, format)
+                ?: throw IllegalStateException("createAudioMix returned null")
 
-        val policyBuilderClass = Class.forName("android.media.audiopolicy.AudioPolicy\$Builder")
-        val pb = policyBuilderClass
-            .getConstructor(Context::class.java)
-            .newInstance(ctx)
-        policyBuilderClass
-            .getMethod("setMediaProjection", MediaProjection::class.java)
-            .invoke(pb, captureConfig.mediaProjection)
-        policyBuilderClass
-            .getMethod("addMix", mixClass)
-            .invoke(pb, mix)
-        val policy = policyBuilderClass.getMethod("build").invoke(pb)
-            ?: throw IllegalStateException("AudioPolicy build returned null")
+            val policyBuilderClass = Class.forName("android.media.audiopolicy.AudioPolicy\$Builder")
+            val pb = policyBuilderClass
+                .getConstructor(Context::class.java)
+                .newInstance(ctx)
+            policyBuilderClass
+                .getMethod("setMediaProjection", MediaProjection::class.java)
+                .invoke(pb, captureConfig.mediaProjection)
+            policyBuilderClass
+                .getMethod("addMix", mixClass)
+                .invoke(pb, mix)
+            val policy = policyBuilderClass.getMethod("build").invoke(pb)
+                ?: throw IllegalStateException("AudioPolicy build returned null")
 
-        val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val rc = AudioManager::class.java
-            .getMethod("registerAudioPolicy", policyClass)
-            .invoke(am, policy) as Int
-        if (rc != 0) {
-            throw IllegalStateException("registerAudioPolicy failed: $rc")
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val rc = AudioManager::class.java
+                .getMethod("registerAudioPolicy", policyClass)
+                .invoke(am, policy) as Int
+            if (rc != 0) {
+                throw IllegalStateException("registerAudioPolicy failed: $rc")
+            }
+            audioPolicy = policy
+
+            // Newer Android builds provide 2-arg createAudioRecordSink(AudioMix, AudioRecord.Builder)
+            // for shell Context attribution; older Android 10-12 builds only have 1-arg createAudioRecordSink(AudioMix).
+            val sink = try {
+                val builder = AudioRecord.Builder()
+                    .setContext(ctx)
+                    .setBufferSizeInBytes(bufBytes)
+                policyClass
+                    .getMethod("createAudioRecordSink", mixClass, AudioRecord.Builder::class.java)
+                    .invoke(policy, mix, builder)
+            } catch (_: NoSuchMethodException) {
+                policyClass
+                    .getMethod("createAudioRecordSink", mixClass)
+                    .invoke(policy, mix)
+            }
+            return sink as? AudioRecord
+                ?: throw IllegalStateException("createAudioRecordSink returned null")
+        } catch (e: InvocationTargetException) {
+            unregisterPolicyQuietly(ctx)
+            val cause = e.targetException ?: e
+            throw IllegalStateException("AudioPolicy reflection error: ${cause.javaClass.simpleName}: ${cause.message}", cause)
+        } catch (e: NoSuchMethodException) {
+            unregisterPolicyQuietly(ctx)
+            // Public API fallback on Android 10-12 where attribution is less strict
+            return AudioRecord.Builder()
+                .setAudioFormat(format)
+                .setBufferSizeInBytes(bufBytes)
+                .setAudioPlaybackCaptureConfig(captureConfig)
+                .build()
+        } catch (t: Throwable) {
+            unregisterPolicyQuietly(ctx)
+            throw t
         }
-        audioPolicy = policy
+    }
 
-        val builder = AudioRecord.Builder()
-            .setContext(ctx)
-            .setBufferSizeInBytes(bufBytes)
-        val sink = policyClass
-            .getMethod("createAudioRecordSink", mixClass, AudioRecord.Builder::class.java)
-            .invoke(policy, mix, builder)
-        return sink as? AudioRecord
-            ?: throw IllegalStateException("createAudioRecordSink returned null")
+    private fun unregisterPolicyQuietly(ctx: Context) {
+        val p = audioPolicy ?: return
+        try {
+            val am = ctx.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (am != null) {
+                AudioManager::class.java
+                    .getMethod("unregisterAudioPolicy", Class.forName("android.media.audiopolicy.AudioPolicy"))
+                    .invoke(am, p)
+            }
+        } catch (_: Throwable) {
+        }
+        audioPolicy = null
     }
 
     private fun initWavFile() {

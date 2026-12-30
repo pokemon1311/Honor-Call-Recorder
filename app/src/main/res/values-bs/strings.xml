@@ -16,14 +16,17 @@
     <string name="badge_recording">SNIMANJE • %1$s</string>
     <string name="badge_modem_ready">NATIVNI MODEM AKTIVAN</string>
     <string name="badge_need_shizuku_perm">ČEKA SHIZUKU DOZVOLU</string>
+    <string name="badge_shizuku_missing">SHIZUKU NIJE INSTALIRAN</string>
     <string name="badge_shizuku_off">SHIZUKU NIJE POKRENUT</string>
     <string name="btn_record_now">Snimi</string>
     <string name="btn_stop">Stop</string>
     <string name="hero_title_recording">Aktivno snimanje (%1$s)</string>
     <string name="hero_title_ready">Spremno za snimanje poziva</string>
+    <string name="hero_title_install_shizuku">Instaliraj Shizuku za modem zvuk</string>
     <string name="hero_title_start_shizuku">Pokreni Shizuku za modem zvuk</string>
     <string name="hero_subtitle">Povezano sa Honor Call Log-om (@) • Sounds/CallRecord • %1$d snimaka</string>
     <string name="btn_grant_shizuku">Dozvoli Shizuku pristup</string>
+    <string name="btn_install_shizuku">Instaliraj Shizuku</string>
     <string name="btn_open_shizuku">Otvori Shizuku</string>
 
     <string name="storage_title">Pristup folderu Sounds/CallRecord</string>
@@ -32,6 +35,9 @@
     <string name="overlay_perm_subtitle">Potrebno za plutajuću Honor pilulu tokom poziva.</string>
     <string name="a11y_perm_title">Servis pristupačnosti (Accessibility)</string>
     <string name="a11y_perm_subtitle">Osigurava pouzdano automatsko snimanje u pozadini i WhatsApp/VoIP pozive.</string>
+    <string name="notif_listener_label">Snimač poziva (VoIP i ime pozivaoca)</string>
+    <string name="notif_perm_title">Pristup obavijestima (VoIP pozivi)</string>
+    <string name="notif_perm_subtitle">Prepoznaje WhatsApp/Viber/Telegram pozive i ime sagovornika bez Accessibility-ja (sigurno za banke).</string>
     <string name="btn_allow">Dozvoli</string>
 
     <string name="setting_auto_record_title">Automatsko snimanje poziva</string>
@@ -40,6 +46,19 @@
     <string name="setting_overlay_sub">Plutajuća kapsula sa tajmerom preko poziva</string>
     <string name="setting_voip_title">Pozivi u aplikacijama</string>
     <string name="setting_voip_sub">Automatski snima izabrane VoIP aplikacije</string>
+    <string name="setting_shizuku_title">Shizuku servis</string>
+    <string name="setting_shizuku_play">Nije instaliran • Otvara Google Play</string>
+    <string name="setting_shizuku_github">Nije instaliran • Otvara GitHub</string>
+    <string name="setting_shizuku_installed">Instaliran • Dodirni za otvaranje</string>
+    <string name="setting_update_title">Provjeri ažuriranja</string>
+    <string name="setting_update_sub_idle">Verzija v%1$s • Preuzmi sa GitHub-a</string>
+    <string name="setting_update_checking">Provjeravam GitHub…</string>
+    <string name="setting_update_uptodate">Aplikacija je ažurna (v%1$s)</string>
+    <string name="setting_update_available">Dostupna nova verzija: v%1$s</string>
+    <string name="setting_update_downloading">Preuzimam ažuriranje… %1$d%%</string>
+    <string name="setting_update_error">Greška pri provjeri ažuriranja</string>
+    <string name="btn_update_install">Ažuriraj</string>
+    <string name="btn_update_check">Provjeri</string>
 
     <string name="section_recordings">Snimljeni pozivi</string>
     <string name="search_placeholder">Pretraži po imenu ili broju…</string>
@@ -64,4 +83,82 @@
     <string name="notif_error">Greška snimanja: %1$s</string>
     <string name="notif_saved">Snimak sačuvan u Sounds/CallRecord</string>
     <string name="overlay_record">Snimi</string>
+
+    <string name="badge_standard_ready">SPREMNO • STANDARDNI ZVUK</string>
+    <string name="hd_promo_title">Želiš kristalno čist zvuk sagovornika? (2 min podešavanje)</string>
+    <string name="hd_promo_sub">Aplikacija već snima pozive. Otvori kratki MagicOS vodič u 3 koraka za direktan HD zvuk sa modema.</string>
+    <string name="hd_promo_btn_guide">HD Vodič</string>
+    <string name="setup_banner_title">Dovrši osnovne dozvole</string>
+    <string name="setup_banner_sub">Dodirni za otvaranje brzog čarobnjaka u jednom kliku.</string>
+    <string name="setting_wizard_title">Čarobnjak za dozvole</string>
+    <string name="setting_wizard_sub">Provjeri dozvole ili ponovi vodič u 4 koraka</string>
+    <string name="btn_wizard_open">Otvori</string>
+    <string name="btn_shizuku_guide">HD Vodič</string>
+
+    <string name="wiz_step_counter">Korak %1$d od 4</string>
+    <string name="wiz_skip">Preskoči za sada</string>
+    <string name="wiz_step1_title">Osnovne dozvole za pozive</string>
+    <string name="wiz_step1_desc">Klikni dugme ispod i samo potvrdi „Dozvoli“ na prozorima kako bi aplikacija prepoznala poziv, ime kontakta i snimila razgovor.</string>
+    <string name="wiz_step1_item_mic">Mikrofon i stanje poziva</string>
+    <string name="wiz_step1_item_contacts">Call Log i imena kontakata</string>
+    <string name="wiz_step1_item_notif">Obavijest o aktivnom snimanju</string>
+    <string name="wiz_step1_btn">Dozvoli osnovne dozvole</string>
+    <string name="wiz_step1_btn_settings">Otvori dozvole aplikacije</string>
+
+    <string name="wiz_step2_title">Zaštita od gašenja u pozadini</string>
+    <string name="wiz_step2_desc">Spriječi sistem da ugasi snimač usred poziva. Klik otvara samo jedan sistemski upit — pritisni „Dozvoli“.</string>
+    <string name="wiz_step2_btn">Dozvoli rad u pozadini</string>
+
+    <string name="wiz_step3_title">Call Log folder i plutajuća pilula</string>
+    <string name="wiz_step3_desc">Otvaramo direktno prekidač za Snimač poziva (bez traženja kroz 150 aplikacija). Uključi prekidač i pritisni Nazad.</string>
+    <string name="wiz_step3_item_files">Direktan upis u Sounds/CallRecord</string>
+    <string name="wiz_step3_item_overlay">Plutajuća Honor pilula tokom poziva</string>
+    <string name="wiz_step3_btn_files">1. Dozvoli pristup Sounds/CallRecord</string>
+    <string name="wiz_step3_btn_overlay">2. Dozvoli prikaz preko poziva</string>
+    <string name="wiz_step3_skip_overlay">Nastavi bez plutajuće pilule</string>
+
+    <string name="wiz_step4_title">WhatsApp, Viber i VoIP pozivi</string>
+    <string name="wiz_step4_desc">Prepoznaje VoIP pozive i ime sagovornika putem obavijesti — 100% sigurno za bankarske aplikacije (bez Accessibility-ja).</string>
+    <string name="wiz_restricted_badge">VAŽNO ZA ANDROID 13+ (SIVA POSTAVKA)</string>
+    <string name="wiz_restricted_title">Ako je prekidač siv („Ograničena postavka“):</string>
+    <string name="wiz_restricted_steps">1. Klikni „Otključaj ograničene postavke“ ispod\n2. Klikni na 3 tačke (⋮) gore desno\n3. Odaberi „Dozvoli ograničene postavke“</string>
+    <string name="wiz_restricted_mock_menu">Dozvoli ograničene postavke</string>
+    <string name="wiz_restricted_btn">1. Otključaj ograničene postavke (Info ⋮)</string>
+    <string name="wiz_step4_btn">Uključi VoIP pristup obavijestima</string>
+    <string name="wiz_step4_skip">Završi (Snimaj obične pozive odmah)</string>
+
+    <string name="shz_guide_header">HD Modem Zvuk • MagicOS Vodič</string>
+    <string name="shz_guide_slide_counter">Korak %1$d od 3</string>
+    <string name="shz_slide1_title">1. Instaliraj Shizuku i Opcije za programere</string>
+    <string name="shz_slide1_path">Postavke  →  O telefonu  →  7× Broj verzije</string>
+    <string name="shz_slide1_body">Prvo instaliraj Shizuku, zatim otvori „O telefonu“ i 7 puta brzo dodirni „Broj verzije“ dok ne piše da ste postali razvojni programer.</string>
+    <string name="shz_slide1_installed">Shizuku je instaliran</string>
+    <string name="shz_slide1_btn_about">Otvori „O telefonu“</string>
+
+    <string name="shz_slide2_title">2. Bežično otklanjanje grešaka i kod</string>
+    <string name="shz_slide2_path">Sistem i ažuriranja  →  Opcije za razvojne programere  →  Bežično otklanjanje grešaka  →  Upari pomoću koda</string>
+    <string name="shz_slide2_body">Spoji se na Wi-Fi (samo tokom uparivanja). Uključi „Bežično otklanjanje grešaka“, dodirni sam naziv i klikni „Upari uređaj pomoću koda za uparivanje“ za 6-cifreni kod.</string>
+    <string name="shz_slide2_legacy_note">Stariji Huawei / Android 10 bez bežičnog debagovanja: pokreni Shizuku jednom putem USB kabla na računaru.</string>
+    <string name="shz_slide2_btn_dev">Otvori Opcije za razvojne programere</string>
+
+    <string name="shz_slide3_title">3. Upari kod i uključi HD zvuk</string>
+    <string name="shz_slide3_path">Shizuku  →  Pairing (6-cifreni kod)  →  Start  →  Dozvoli HD pristup</string>
+    <string name="shz_slide3_body">U Shizuku aplikaciji klikni Pairing, unesi 6-cifreni kod u Shizuku obavijest na vrhu ekrana, pa klikni Start. Vrati se ovdje i dozvoli pristup!</string>
+    <string name="shz_slide3_ready">HD Modem zvuk je aktivan!</string>
+    <string name="shz_btn_next">Dalje</string>
+    <string name="shz_btn_back">Nazad</string>
+    <string name="shz_btn_done">Gotovo</string>
+
+    <string name="snackbar_deleted_one">Snimak obrisan</string>
+    <string name="snackbar_deleted_many">Obrisano %1$d snimaka</string>
+    <string name="btn_undo">Vrati</string>
+    <string name="multiselect_count">Označeno: %1$d</string>
+    <string name="btn_select_day">Označi dan</string>
+    <string name="btn_deselect_day">Poništi dan</string>
+    <string name="cd_select_all">Označi sve</string>
+    <string name="cd_skip_back">Nazad 10 sekundi</string>
+    <string name="cd_skip_forward">Naprijed 10 sekundi</string>
+    <string name="badge_gsm">GSM</string>
+    <string name="badge_hd">HD</string>
+    <string name="badge_mic">MIC</string>
 </resources>

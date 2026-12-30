@@ -16,14 +16,17 @@
     <string name="badge_recording">ЗАПИСЬ • %1$s</string>
     <string name="badge_modem_ready">МОДЕМ АКТИВЕН (VOICE_CALL)</string>
     <string name="badge_need_shizuku_perm">НУЖНО РАЗРЕШЕНИЕ SHIZUKU</string>
+    <string name="badge_shizuku_missing">SHIZUKU НЕ УСТАНОВЛЕН</string>
     <string name="badge_shizuku_off">SHIZUKU НЕ ЗАПУЩЕН</string>
     <string name="btn_record_now">Запись</string>
     <string name="btn_stop">Стоп</string>
     <string name="hero_title_recording">Идёт запись (%1$s)</string>
     <string name="hero_title_ready">Готово к записи звонков</string>
+    <string name="hero_title_install_shizuku">Установите Shizuku для записи с линии</string>
     <string name="hero_title_start_shizuku">Запустите Shizuku для записи с линии</string>
     <string name="hero_subtitle">Синхр. с журналом вызовов Honor (@) • Sounds/CallRecord • %1$d записей</string>
     <string name="btn_grant_shizuku">Разрешить Shizuku</string>
+    <string name="btn_install_shizuku">Установить Shizuku</string>
     <string name="btn_open_shizuku">Открыть Shizuku</string>
 
     <string name="storage_title">Доступ к Sounds/CallRecord</string>
@@ -32,6 +35,9 @@
     <string name="overlay_perm_subtitle">Нужно для отображения плавающей капсулы Honor во время звонка.</string>
     <string name="a11y_perm_title">Специальные возможности</string>
     <string name="a11y_perm_subtitle">Обеспечивает надёжную автозапись в фоне и определение звонков VoIP.</string>
+    <string name="notif_listener_label">Запись звонков (VoIP и имя)</string>
+    <string name="notif_perm_title">Доступ к уведомлениям (VoIP)</string>
+    <string name="notif_perm_subtitle">Определяет звонки WhatsApp/Viber/Telegram и имя собеседника без спец. возможностей (безопасно для банков).</string>
     <string name="btn_allow">Разрешить</string>
 
     <string name="setting_auto_record_title">Автозапись звонков</string>
@@ -40,6 +46,19 @@
     <string name="setting_overlay_sub">Плавающая капсула с таймером поверх экрана вызова</string>
     <string name="setting_voip_title">Звонки в приложениях (VoIP)</string>
     <string name="setting_voip_sub">Автоматически записывать выбранные мессенджеры</string>
+    <string name="setting_shizuku_title">Сервис Shizuku</string>
+    <string name="setting_shizuku_play">Не установлен • Откроет Google Play</string>
+    <string name="setting_shizuku_github">Не установлен • Откроет GitHub</string>
+    <string name="setting_shizuku_installed">Установлен • Нажмите, чтобы открыть</string>
+    <string name="setting_update_title">Проверить обновления</string>
+    <string name="setting_update_sub_idle">Версия v%1$s • GitHub Releases</string>
+    <string name="setting_update_checking">Проверка GitHub…</string>
+    <string name="setting_update_uptodate">Установлена последняя версия (v%1$s)</string>
+    <string name="setting_update_available">Доступно обновление: v%1$s</string>
+    <string name="setting_update_downloading">Загрузка обновления… %1$d%%</string>
+    <string name="setting_update_error">Ошибка проверки обновлений</string>
+    <string name="btn_update_install">Обновить</string>
+    <string name="btn_update_check">Проверить</string>
 
     <string name="section_recordings">Записанные звонки</string>
     <string name="search_placeholder">Поиск по имени или номеру…</string>
@@ -64,4 +83,82 @@
     <string name="notif_error">Ошибка записи: %1$s</string>
     <string name="notif_saved">Сохранено в Sounds/CallRecord</string>
     <string name="overlay_record">Запись</string>
+
+    <string name="badge_standard_ready">ГОТОВО • СТАНДАРТНЫЙ ЗВУК</string>
+    <string name="hd_promo_title">Хотите кристально чистый HD-звук собеседника? (2 мин)</string>
+    <string name="hd_promo_sub">Звонки уже записываются. Откройте гид для MagicOS из 3 шагов, чтобы включить запись напрямую с линии.</string>
+    <string name="hd_promo_btn_guide">HD-гид</string>
+    <string name="setup_banner_title">Завершите базовую настройку</string>
+    <string name="setup_banner_sub">Нажмите, чтобы открыть быстрый мастер разрешений.</string>
+    <string name="setting_wizard_title">Мастер настройки</string>
+    <string name="setting_wizard_sub">Проверить разрешения за 4 простых шага</string>
+    <string name="btn_wizard_open">Открыть</string>
+    <string name="btn_shizuku_guide">HD-гид</string>
+
+    <string name="wiz_step_counter">Шаг %1$d из 4</string>
+    <string name="wiz_skip">Пропустить</string>
+    <string name="wiz_step1_title">Доступ к звонкам и микрофону</string>
+    <string name="wiz_step1_desc">Нажмите кнопку ниже и выберите «Разрешить», чтобы приложение определяло звонки, имена контактов и записывало звук.</string>
+    <string name="wiz_step1_item_mic">Микрофон и состояние вызова</string>
+    <string name="wiz_step1_item_contacts">Журнал вызовов и контакты</string>
+    <string name="wiz_step1_item_notif">Уведомление об активной записи</string>
+    <string name="wiz_step1_btn">Выдать базовые разрешения</string>
+    <string name="wiz_step1_btn_settings">Открыть разрешения приложения</string>
+
+    <string name="wiz_step2_title">Защита работы в фоне</string>
+    <string name="wiz_step2_desc">Не позволяет системе остановить запись во время разговора. Откроется одно системное окно — нажмите «Разрешить».</string>
+    <string name="wiz_step2_btn">Разрешить работу в фоне</string>
+
+    <string name="wiz_step3_title">Журнал Honor и плавающая кнопка</string>
+    <string name="wiz_step3_desc">Открывает переключатель прямо для нашего приложения (без поиска среди 150 программ). Включите и нажмите «Назад».</string>
+    <string name="wiz_step3_item_files">Запись напрямую в Sounds/CallRecord</string>
+    <string name="wiz_step3_item_overlay">Плавающая капсула Honor при звонке</string>
+    <string name="wiz_step3_btn_files">1. Разрешить доступ к Sounds/CallRecord</string>
+    <string name="wiz_step3_btn_overlay">2. Разрешить кнопку поверх окон</string>
+    <string name="wiz_step3_skip_overlay">Продолжить без плавающей кнопки</string>
+
+    <string name="wiz_step4_title">Звонки WhatsApp, Viber и VoIP</string>
+    <string name="wiz_step4_desc">Определяет VoIP-звонки и имя по уведомлениям — 100% безопасно для банковских приложений (без Спец. возможностей).</string>
+    <string name="wiz_restricted_badge">ВАЖНО ДЛЯ ANDROID 13+ (СЕРЫЙ ПУНКТ)</string>
+    <string name="wiz_restricted_title">Переключатель серый («Запрещённая настройка»)?</string>
+    <string name="wiz_restricted_steps">1. Нажмите «Разблокировать ограниченные настройки» ниже\n2. Нажмите 3 точки (⋮) в правом верхнем углу\n3. Выберите «Разрешить ограниченные настройки»</string>
+    <string name="wiz_restricted_mock_menu">Разрешить ограниченные настройки</string>
+    <string name="wiz_restricted_btn">1. Разблокировать настройки (О приложении ⋮)</string>
+    <string name="wiz_step4_btn">Включить доступ к уведомлениям VoIP</string>
+    <string name="wiz_step4_skip">Готово (Записывать обычные звонки)</string>
+
+    <string name="shz_guide_header">HD-звук с линии • Гид MagicOS</string>
+    <string name="shz_guide_slide_counter">Шаг %1$d из 3</string>
+    <string name="shz_slide1_title">1. Shizuku и Режим разработчика</string>
+    <string name="shz_slide1_path">Настройки  →  О телефоне  →  7× Номер сборки</string>
+    <string name="shz_slide1_body">Установите Shizuku, затем откройте «О телефоне» и быстро нажмите 7 раз на «Номер сборки», пока не включится режим разработчика.</string>
+    <string name="shz_slide1_installed">Shizuku установлен</string>
+    <string name="shz_slide1_btn_about">Открыть «О телефоне»</string>
+
+    <string name="shz_slide2_title">2. Беспроводная отладка и код</string>
+    <string name="shz_slide2_path">Система и обновления  →  Для разработчиков  →  Беспроводная отладка  →  Подключение по коду</string>
+    <string name="shz_slide2_body">Подключитесь к Wi-Fi (только для привязки). Включите «Беспроводная отладка», нажмите на название и выберите «Подключить устройство с помощью кода» (6 цифр).</string>
+    <string name="shz_slide2_legacy_note">Старые Huawei / Android 10 без беспроводной отладки: запустите Shizuku один раз по USB с ПК.</string>
+    <string name="shz_slide2_btn_dev">Открыть «Для разработчиков»</string>
+
+    <string name="shz_slide3_title">3. Ввод кода и запуск HD-записи</string>
+    <string name="shz_slide3_path">Shizuku  →  Pairing (6-значный код)  →  Start  →  Разрешить HD</string>
+    <string name="shz_slide3_body">В Shizuku нажмите Pairing, введите 6-значный код в шторке уведомлений Shizuku и нажмите Start. Вернитесь сюда и разрешите доступ!</string>
+    <string name="shz_slide3_ready">HD-запись с линии активна!</string>
+    <string name="shz_btn_next">Далее</string>
+    <string name="shz_btn_back">Назад</string>
+    <string name="shz_btn_done">Готово</string>
+
+    <string name="snackbar_deleted_one">Запись удалена</string>
+    <string name="snackbar_deleted_many">Удалено записей: %1$d</string>
+    <string name="btn_undo">Отменить</string>
+    <string name="multiselect_count">Выбрано: %1$d</string>
+    <string name="btn_select_day">Выбрать день</string>
+    <string name="btn_deselect_day">Снять день</string>
+    <string name="cd_select_all">Выбрать все</string>
+    <string name="cd_skip_back">Назад на 10 с</string>
+    <string name="cd_skip_forward">Вперёд на 10 с</string>
+    <string name="badge_gsm">GSM</string>
+    <string name="badge_hd">HD</string>
+    <string name="badge_mic">MIC</string>
 </resources>
