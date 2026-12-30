@@ -28,6 +28,10 @@
 
     <string name="storage_title">访问 Sounds/CallRecord</string>
     <string name="storage_subtitle">用于在荣耀通话记录和录音机中直接显示录音。</string>
+    <string name="overlay_perm_title">悬浮窗权限</string>
+    <string name="overlay_perm_subtitle">用于在通话时显示荣耀风格录音悬浮胶囊。</string>
+    <string name="a11y_perm_title">无障碍服务</string>
+    <string name="a11y_perm_subtitle">保障后台自动录音稳定运行并检测社交应用通话。</string>
     <string name="btn_allow">允许</string>
 
     <string name="setting_auto_record_title">自动通话录音</string>
