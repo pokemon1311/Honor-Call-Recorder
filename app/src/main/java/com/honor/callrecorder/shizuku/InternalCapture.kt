@@ -8,28 +8,29 @@ import android.media.AudioManager
 import android.media.AudioPlaybackCaptureConfiguration
 import android.media.AudioRecord
 import android.media.MediaRecorder
+import android.media.audiofx.AutomaticGainControl
+import android.media.audiofx.NoiseSuppressor
 import android.media.projection.MediaProjection
 import android.media.projection.MediaProjectionManager
 import android.os.IBinder
 import android.os.Process
 import android.util.Log
+import com.honor.callrecorder.audio.VoiceAudioProcessor
 import java.io.File
 import java.io.RandomAccessFile
 import java.lang.reflect.InvocationTargetException
 
 /**
- * Captures every internal sound the device plays (all app media, VoIP calls, notifications, ...)
- * using AudioPlaybackCapture (MediaProjection) with the shell uid 2000 privileges, optionally
- * mixed with the microphone so that the local speaker's voice is included too.
- *
- * Runs inside Shizuku's privileged shell process (uid=2000 / com.android.shell) which has
- * android.permission.CAPTURE_AUDIO_OUTPUT, CAPTURE_VOICE_COMMUNICATION_OUTPUT and
- * MANAGE_MEDIA_PROJECTION granted.
+ * Captures internal playback audio (VoIP calls, app media) using AudioPlaybackCapture (MediaProjection)
+ * inside Shizuku's privileged shell process (uid=2000 / com.android.shell), mixed cleanly in 1-channel
+ * MONO with a dedicated mono microphone stream so both voices play at exact 1.0x pitch/speed without
+ * dropped buffers or stereo/mono interleaving distortion.
  */
 class InternalCapture(
     private val context: Context,
     private val outputPath: String,
-    private val includeMic: Boolean
+    private val includeMic: Boolean,
+    private val enhanceVoice: Boolean = true
 ) {
     companion object {
         private const val TAG = "ShizukuRecSvc"
@@ -47,7 +48,7 @@ class InternalCapture(
             AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_INSTANT,
             AudioAttributes.USAGE_NOTIFICATION_COMMUNICATION_DELAYED,
             AudioAttributes.USAGE_NOTIFICATION_EVENT,
-            11, // AudioAttributes.USAGE_ACCESSIBILITY (hidden from SDK)
+            11, // AudioAttributes.USAGE_ACCESSIBILITY
             AudioAttributes.USAGE_ASSISTANCE_NAVIGATION_GUIDANCE,
             AudioAttributes.USAGE_ASSISTANCE_SONIFICATION,
             AudioAttributes.USAGE_GAME,
@@ -67,13 +68,16 @@ class InternalCapture(
     @Volatile private var audioPolicy: Any? = null
     private var sysRecord: AudioRecord? = null
     private var micRecord: AudioRecord? = null
+    private var noiseSuppressor: NoiseSuppressor? = null
+    private var autoGainControl: AutomaticGainControl? = null
     private var thread: Thread? = null
     @Volatile private var wavFile: RandomAccessFile? = null
     @Volatile private var running = false
 
     private var sampleRate = 48000
-    private var channels = 2
-    private var bufferBytes = 0
+    private var sysChannels = 2
+    private var sysBufferBytes = 0
+    private var micBufferBytes = 0
 
     var activeSourceName: String = ""
         private set
@@ -103,26 +107,20 @@ class InternalCapture(
             var sys: AudioRecord? = null
             var mic: AudioRecord? = null
             try {
-                val format = AudioFormat.Builder()
+                val sysFormat = AudioFormat.Builder()
                     .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
                     .setSampleRate(att.rate)
                     .setChannelMask(att.channelMask)
                     .build()
-                var minBuf = AudioRecord.getMinBufferSize(
+                var minSysBuf = AudioRecord.getMinBufferSize(
                     att.rate,
                     att.channelMask,
                     AudioFormat.ENCODING_PCM_16BIT
                 )
-                if (minBuf <= 0) minBuf = att.rate * att.channels * 2 / 5
-                val bufBytes = maxOf(minBuf * 2, att.rate * att.channels * 2 / 10)
+                if (minSysBuf <= 0) minSysBuf = att.rate * att.channels * 2 / 5
+                val sysBufBytes = maxOf(minSysBuf * 3, att.rate * att.channels * 2 / 5)
 
-                // AudioRecord.Builder.buildAudioPlaybackCaptureRecord() internally calls
-                // AudioPolicy.createAudioRecordSink(AudioMix) which constructs the AudioRecord
-                // with a fresh Builder (no Context) => attribution falls back to
-                // AttributionSource.myAttributionSource() => app package with uid 2000,
-                // which AudioFlinger rejects ("invalid attr ..."). Instead build the policy and
-                // the sink ourselves, passing our shell-attributed Context to the builder.
-                sys = buildInternalRecord(context, captureConfig, format, bufBytes)
+                sys = buildInternalRecord(context, captureConfig, sysFormat, sysBufBytes)
                 if (sys.state != AudioRecord.STATE_INITIALIZED) {
                     lastErr = "AudioPlaybackCapture init failed (${att.rate}/${att.channels})"
                     sys.release()
@@ -130,22 +128,44 @@ class InternalCapture(
                     continue
                 }
 
+                // Always open microphone explicitly in 1-channel MONO at the exact same sample rate!
+                var micBufBytesLocal = 0
                 if (includeMic) {
-                    try {
-                        val m = AudioRecord.Builder()
-                            .setAudioFormat(format)
-                            .setContext(context)
-                            .setAudioSource(MediaRecorder.AudioSource.VOICE_RECOGNITION)
-                            .setBufferSizeInBytes(bufBytes)
-                            .build()
-                        if (m.state == AudioRecord.STATE_INITIALIZED) {
-                            mic = m
-                        } else {
-                            m.release()
-                            Log.w(TAG, "Mic AudioRecord not initialized, capturing internal audio only")
+                    val monoFormat = AudioFormat.Builder()
+                        .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                        .setSampleRate(att.rate)
+                        .setChannelMask(AudioFormat.CHANNEL_IN_MONO)
+                        .build()
+                    var minMicBuf = AudioRecord.getMinBufferSize(
+                        att.rate,
+                        AudioFormat.CHANNEL_IN_MONO,
+                        AudioFormat.ENCODING_PCM_16BIT
+                    )
+                    if (minMicBuf <= 0) minMicBuf = att.rate * 2 / 5
+                    micBufBytesLocal = maxOf(minMicBuf * 3, att.rate * 2 / 5)
+
+                    val micSources = intArrayOf(
+                        MediaRecorder.AudioSource.VOICE_COMMUNICATION,
+                        MediaRecorder.AudioSource.VOICE_RECOGNITION,
+                        MediaRecorder.AudioSource.MIC
+                    )
+                    for (micSrc in micSources) {
+                        try {
+                            val candidate = AudioRecord.Builder()
+                                .setAudioFormat(monoFormat)
+                                .setContext(context)
+                                .setAudioSource(micSrc)
+                                .setBufferSizeInBytes(micBufBytesLocal)
+                                .build()
+                            if (candidate.state == AudioRecord.STATE_INITIALIZED) {
+                                mic = candidate
+                                break
+                            } else {
+                                candidate.release()
+                            }
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Mic source $micSrc failed: ${t.javaClass.simpleName}")
                         }
-                    } catch (t: Throwable) {
-                        Log.w(TAG, "Mic AudioRecord failed: ${t?.javaClass?.simpleName}: ${t?.message}")
                     }
                 }
 
@@ -161,6 +181,8 @@ class InternalCapture(
                             Log.w(TAG, "Mic AudioRecord not recording, internal audio only")
                             micRec.release()
                             mic = null
+                        } else if (enhanceVoice) {
+                            attachHardwareAudioEffects(micRec.audioSessionId)
                         }
                     } catch (t: Throwable) {
                         Log.w(TAG, "Mic startRecording failed: ${t.message}")
@@ -170,22 +192,27 @@ class InternalCapture(
                 }
 
                 sampleRate = att.rate
-                channels = att.channels
-                bufferBytes = bufBytes
+                sysChannels = att.channels
+                sysBufferBytes = sysBufBytes
+                micBufferBytes = micBufBytesLocal
                 sysRecord = sys
                 micRecord = mic
-                initWavFile()
+                initMonoWavFile()
                 running = true
                 activeSourceName = if (mic != null) "INTERNAL+MIC" else "INTERNAL"
-                thread = Thread({ captureLoop() }, "InternalCaptureLoop").apply { start() }
+                thread = Thread({ captureLoop() }, "InternalCaptureLoop").apply {
+                    priority = Thread.MAX_PRIORITY
+                    start()
+                }
                 Log.i(
                     TAG,
-                    "Started internal capture ${att.rate}Hz x${att.channels} mic=${mic != null}"
+                    "Started internal mono capture ${att.rate}Hz (sysCh=${att.channels}, mic=${mic != null}, dsp=$enhanceVoice)"
                 )
                 return activeSourceName
             } catch (t: Throwable) {
-                lastErr = "${t?.javaClass?.simpleName}: ${t?.message}"
+                lastErr = "${t.javaClass.simpleName}: ${t.message}"
                 Log.w(TAG, "Internal capture attempt ${att.rate}/${att.channels} failed: $lastErr")
+                releaseAudioEffects()
                 try { sys?.release() } catch (_: Throwable) {}
                 try { mic?.release() } catch (_: Throwable) {}
                 sysRecord = null
@@ -195,6 +222,29 @@ class InternalCapture(
 
         cleanup()
         throw IllegalStateException(lastErr)
+    }
+
+    private fun attachHardwareAudioEffects(sessionId: Int) {
+        if (sessionId <= 0) return
+        try {
+            if (NoiseSuppressor.isAvailable()) {
+                noiseSuppressor = NoiseSuppressor.create(sessionId)?.apply { enabled = true }
+            }
+        } catch (_: Throwable) {
+        }
+        try {
+            if (AutomaticGainControl.isAvailable()) {
+                autoGainControl = AutomaticGainControl.create(sessionId)?.apply { enabled = true }
+            }
+        } catch (_: Throwable) {
+        }
+    }
+
+    private fun releaseAudioEffects() {
+        try { noiseSuppressor?.release() } catch (_: Throwable) {}
+        noiseSuppressor = null
+        try { autoGainControl?.release() } catch (_: Throwable) {}
+        autoGainControl = null
     }
 
     @Synchronized
@@ -217,28 +267,14 @@ class InternalCapture(
     }
 
     private fun cleanup() {
+        releaseAudioEffects()
         try { sysRecord?.release() } catch (_: Throwable) {}
         try { micRecord?.release() } catch (_: Throwable) {}
         sysRecord = null
         micRecord = null
-        try {
-            val p = audioPolicy
-            if (p != null) {
-                val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
-                if (am != null) {
-                    AudioManager::class.java
-                        .getMethod(
-                            "unregisterAudioPolicy",
-                            Class.forName("android.media.audiopolicy.AudioPolicy")
-                        )
-                        .invoke(am, p)
-                }
-            }
-        } catch (_: Throwable) {}
-        audioPolicy = null
+        unregisterPolicyQuietly(context)
         try { projection?.stop() } catch (_: Throwable) {}
         projection = null
-        // wavFile is closed by the capture thread; close defensively if it is still open
         try { wavFile?.close() } catch (_: Throwable) {}
         wavFile = null
     }
@@ -256,8 +292,6 @@ class InternalCapture(
             val iface = Class.forName("android.media.projection.IMediaProjectionManager")
             val proxy = stub.getMethod("asInterface", IBinder::class.java).invoke(null, binder)
 
-            // Android 14+ (API 34+) uses 5-arg createProjection(..., displayId),
-            // whereas Android 10–13 (API 29–33) uses 4-arg createProjection(uid, pkg, type, permanentGrant).
             val iProjection = try {
                 val create5 = iface.getMethod(
                     "createProjection",
@@ -279,35 +313,25 @@ class InternalCapture(
                 create4.invoke(proxy, Process.myUid(), SHELL_PACKAGE, 0, false)
             }
 
-            if (iProjection == null) {
-                Log.w(TAG, "createProjection returned null")
-                return null
-            }
+            if (iProjection == null) return null
             val token = Class.forName("android.os.IInterface")
                 .getMethod("asBinder")
-                .invoke(iProjection) as? IBinder
-            if (token == null) {
-                Log.w(TAG, "projection has no binder")
-                return null
-            }
+                .invoke(iProjection) as? IBinder ?: return null
             val mpm = context.getSystemService(Context.MEDIA_PROJECTION_SERVICE) as? MediaProjectionManager
-            if (mpm == null) {
-                Log.w(TAG, "MediaProjectionManager is null")
-                return null
-            }
+                ?: return null
             val data = Intent()
             Intent::class.java
                 .getMethod("putExtra", String::class.java, IBinder::class.java)
                 .invoke(data, "android.media.projection.extra.EXTRA_MEDIA_PROJECTION", token)
             mpm.getMediaProjection(-1, data)
         } catch (e: InvocationTargetException) {
-            Log.w(TAG, "createProjection target error: ${e.targetException?.javaClass?.simpleName}: ${e.targetException?.message}")
+            Log.w(TAG, "createProjection target error: ${e.targetException?.javaClass?.simpleName}")
             null
         } catch (e: NoSuchMethodException) {
-            Log.w(TAG, "createProjection signature unsupported on this API: ${e.message}")
+            Log.w(TAG, "createProjection signature unsupported: ${e.message}")
             null
         } catch (t: Throwable) {
-            Log.w(TAG, "createProjection failed: ${t.javaClass.simpleName}: ${t.message}")
+            Log.w(TAG, "createProjection failed: ${t.javaClass.simpleName}")
             null
         }
     }
@@ -349,8 +373,6 @@ class InternalCapture(
             }
             audioPolicy = policy
 
-            // Newer Android builds provide 2-arg createAudioRecordSink(AudioMix, AudioRecord.Builder)
-            // for shell Context attribution; older Android 10-12 builds only have 1-arg createAudioRecordSink(AudioMix).
             val sink = try {
                 val builder = AudioRecord.Builder()
                     .setContext(ctx)
@@ -371,7 +393,6 @@ class InternalCapture(
             throw IllegalStateException("AudioPolicy reflection error: ${cause.javaClass.simpleName}: ${cause.message}", cause)
         } catch (e: NoSuchMethodException) {
             unregisterPolicyQuietly(ctx)
-            // Public API fallback on Android 10-12 where attribution is less strict
             return AudioRecord.Builder()
                 .setAudioFormat(format)
                 .setBufferSizeInBytes(bufBytes)
@@ -397,23 +418,24 @@ class InternalCapture(
         audioPolicy = null
     }
 
-    private fun initWavFile() {
+    private fun initMonoWavFile() {
         val file = File(outputPath)
         file.parentFile?.mkdirs()
         if (file.exists()) file.delete()
         val raf = RandomAccessFile(file, "rw")
         raf.setLength(0)
+        val wavChannels = 1
         val header = ByteArray(44)
         putAscii(header, 0, "RIFF")
-        putIntLE(header, 4, 0)
+        putIntLE(header, 4, 36)
         putAscii(header, 8, "WAVE")
         putAscii(header, 12, "fmt ")
         putIntLE(header, 16, 16)
-        putShortLE(header, 20, 1)
-        putShortLE(header, 22, channels)
+        putShortLE(header, 20, 1) // PCM
+        putShortLE(header, 22, wavChannels)
         putIntLE(header, 24, sampleRate)
-        putIntLE(header, 28, sampleRate * channels * 2)
-        putShortLE(header, 32, channels * 2)
+        putIntLE(header, 28, sampleRate * wavChannels * 2)
+        putShortLE(header, 32, wavChannels * 2)
         putShortLE(header, 34, 16)
         putAscii(header, 36, "data")
         putIntLE(header, 40, 0)
@@ -421,69 +443,186 @@ class InternalCapture(
         wavFile = raf
     }
 
+    /**
+     * Non-blocking dual-FIFO mono mixer:
+     * - Reads internal system audio (`sysRecord`, stereo or mono) and downmixes to 1-channel mono frames.
+     * - Reads microphone audio (`micRecord`, always 1-channel mono) independently without blocking `sysRecord`.
+     * - Applies optional VoiceAudioProcessor (115 Hz rumble cut, noise floor reducer, quiet-caller AGC)
+     *   separately to each stream before soft-knee mixing so neither voice ever clips or distorts.
+     */
     private fun captureLoop() {
-        val sys = sysRecord
+        val sys = sysRecord ?: return
         val mic = micRecord
         val raf = wavFile ?: return
-        val sysBuf = ShortArray((bufferBytes / 2).coerceAtLeast(1024))
-        val micBuf = if (mic != null) ShortArray(sysBuf.size) else null
-        val out = ByteArray(sysBuf.size * 2)
+
+        val chunkFrames = (sampleRate / 50).coerceAtLeast(320) // 20ms frame chunk (960 frames @ 48kHz)
+        val sysRawBuf = ShortArray(chunkFrames * sysChannels * 2)
+        val sysMonoTmp = ShortArray(chunkFrames * 2)
+        val micMonoTmp = ShortArray(chunkFrames * 2)
+
+        // Ring/FIFO buffers holding up to ~400ms of mono frames per stream
+        val fifoCap = sampleRate / 2
+        val sysFifo = ShortArray(fifoCap)
+        var sysCount = 0
+        val micFifo = ShortArray(fifoCap)
+        var micCount = 0
+
+        val outBytes = ByteArray(fifoCap * 2)
+        // Pad threshold: if one stream delivers 0 samples while the other accumulates >60ms, pad silence
+        val stallFramesThreshold = (sampleRate * 60) / 1000
+
+        val sysDsp = VoiceAudioProcessor(
+            sampleRateHz = sampleRate,
+            enableEnhancement = enhanceVoice,
+            targetPeak = 16500f,
+            maxGain = 3.6f
+        )
+        val micDsp = VoiceAudioProcessor(
+            sampleRateHz = sampleRate,
+            enableEnhancement = enhanceVoice,
+            targetPeak = 14500f,
+            maxGain = 2.4f
+        )
+
         var dataLen = 0L
-        val sysCh = channels
+        var bytesSinceHeaderSync = 0L
+
         try {
             while (running) {
-                val nSys = sys?.read(sysBuf, 0, sysBuf.size) ?: -1
-                val nMic = if (mic != null) mic.read(micBuf!!, 0, micBuf.size) else 0
-                if (nSys <= 0 && nMic <= 0) {
-                    if (!running) break
-                    continue
-                }
-                val sysFrames = if (nSys > 0) nSys / sysCh else 0
-                val micFrames = if (nMic > 0) nMic else 0
-                val n: Int
-                if (mic != null) {
-                    n = when {
-                        sysFrames > 0 && micFrames > 0 -> minOf(sysFrames, micFrames)
-                        sysFrames > 0 -> sysFrames
-                        else -> micFrames
-                    }
-                } else {
-                    n = sysFrames
-                }
-                if (n <= 0) continue
-                var b = 0
-                for (f in 0 until n) {
-                    val micSample = if (mic != null && micBuf != null && f < micFrames) {
-                        micBuf[f].toInt()
-                    } else {
-                        0
-                    }
-                    for (c in 0 until sysCh) {
-                        var s = if (sys != null && f * sysCh + c < nSys) {
-                            sysBuf[f * sysCh + c].toInt()
+                var didReadAny = false
+
+                // 1) Non-blocking drain of internal system playback
+                val wantSysShorts = ((fifoCap - sysCount) * sysChannels).coerceAtMost(sysRawBuf.size)
+                if (wantSysShorts >= sysChannels) {
+                    val alignedWant = wantSysShorts - (wantSysShorts % sysChannels)
+                    val nSys = sys.read(sysRawBuf, 0, alignedWant, AudioRecord.READ_NON_BLOCKING)
+                    if (nSys > 0) {
+                        didReadAny = true
+                        val gotFrames = if (sysChannels == 2) {
+                            VoiceAudioProcessor.downmixStereoToMono(sysRawBuf, nSys, sysMonoTmp)
                         } else {
-                            0
+                            val f = minOf(nSys, sysMonoTmp.size)
+                            System.arraycopy(sysRawBuf, 0, sysMonoTmp, 0, f)
+                            f
                         }
-                        s += micSample
-                        s = s.coerceIn(-32768, 32767)
-                        out[b++] = (s and 0xFF).toByte()
-                        out[b++] = ((s shr 8) and 0xFF).toByte()
+                        if (gotFrames > 0) {
+                            sysDsp.processMonoInPlace(sysMonoTmp, gotFrames)
+                            val copyN = minOf(gotFrames, fifoCap - sysCount)
+                            System.arraycopy(sysMonoTmp, 0, sysFifo, sysCount, copyN)
+                            sysCount += copyN
+                        }
                     }
                 }
-                raf.write(out, 0, b)
+
+                // 2) Non-blocking drain of 1-channel mono microphone
+                if (mic != null) {
+                    val wantMic = (fifoCap - micCount).coerceAtMost(micMonoTmp.size)
+                    if (wantMic > 0) {
+                        val nMic = mic.read(micMonoTmp, 0, wantMic, AudioRecord.READ_NON_BLOCKING)
+                        if (nMic > 0) {
+                            didReadAny = true
+                            micDsp.processMonoInPlace(micMonoTmp, nMic)
+                            val copyN = minOf(nMic, fifoCap - micCount)
+                            System.arraycopy(micMonoTmp, 0, micFifo, micCount, copyN)
+                            micCount += copyN
+                        }
+                    }
+                }
+
+                // 3) Determine how many aligned mono frames are ready to mix and write
+                val framesToWrite = if (mic == null) {
+                    sysCount
+                } else if (sysCount > 0 && micCount > 0) {
+                    minOf(sysCount, micCount)
+                } else if (micCount >= stallFramesThreshold && sysCount == 0) {
+                    // Internal AudioMix paused delivering buffers; keep user's mic stream flowing smoothly
+                    micCount - (stallFramesThreshold / 2)
+                } else if (sysCount >= stallFramesThreshold && micCount == 0) {
+                    // Mic stalled temporarily; keep caller's internal audio flowing smoothly
+                    sysCount - (stallFramesThreshold / 2)
+                } else {
+                    0
+                }
+
+                if (framesToWrite > 0) {
+                    var b = 0
+                    for (i in 0 until framesToWrite) {
+                        val sSample = if (i < sysCount) sysFifo[i] else 0
+                        val mSample = if (mic != null && i < micCount) micFifo[i] else 0
+                        val mixed = if (mic != null) {
+                            VoiceAudioProcessor.mixMonoSamples(sSample, mSample)
+                        } else {
+                            sSample
+                        }
+                        val v = mixed.toInt()
+                        outBytes[b++] = (v and 0xFF).toByte()
+                        outBytes[b++] = ((v shr 8) and 0xFF).toByte()
+                    }
+
+                    // Shift remaining unconsumed samples in FIFOs
+                    if (sysCount > framesToWrite) {
+                        System.arraycopy(sysFifo, framesToWrite, sysFifo, 0, sysCount - framesToWrite)
+                        sysCount -= framesToWrite
+                    } else {
+                        sysCount = 0
+                    }
+                    if (mic != null) {
+                        if (micCount > framesToWrite) {
+                            System.arraycopy(micFifo, framesToWrite, micFifo, 0, micCount - framesToWrite)
+                            micCount -= framesToWrite
+                        } else {
+                            micCount = 0
+                        }
+                    }
+
+                    raf.write(outBytes, 0, b)
+                    dataLen += b
+                    bytesSinceHeaderSync += b
+
+                    // Flush WAV sizes every ~2 seconds so file is always valid even on sudden kill
+                    if (bytesSinceHeaderSync >= sampleRate * 4L) {
+                        syncWavSizes(raf, dataLen)
+                        bytesSinceHeaderSync = 0L
+                    }
+                } else if (!didReadAny) {
+                    Thread.sleep(8L)
+                } else {
+                    Thread.sleep(4L)
+                }
+            }
+
+            // Flush any tail samples remaining when call ends
+            val tailFrames = maxOf(sysCount, if (mic != null) micCount else 0)
+            if (tailFrames > 0) {
+                var b = 0
+                for (i in 0 until tailFrames) {
+                    val sSample = if (i < sysCount) sysFifo[i] else 0
+                    val mSample = if (mic != null && i < micCount) micFifo[i] else 0
+                    val mixed = VoiceAudioProcessor.mixMonoSamples(sSample, mSample).toInt()
+                    outBytes[b++] = (mixed and 0xFF).toByte()
+                    outBytes[b++] = ((mixed shr 8) and 0xFF).toByte()
+                }
+                raf.write(outBytes, 0, b)
                 dataLen += b
             }
         } catch (t: Throwable) {
-            if (running) Log.w(TAG, "capture loop failed: ${t?.javaClass?.simpleName}: ${t?.message}")
+            if (running) Log.w(TAG, "capture loop failed: ${t.javaClass.simpleName}: ${t.message}")
         } finally {
-            try {
-                raf.seek(4)
-                raf.write(intToBytes((36 + dataLen).toInt()))
-                raf.seek(40)
-                raf.write(intToBytes(dataLen.toInt()))
-            } catch (_: Throwable) {}
+            syncWavSizes(raf, dataLen)
             try { raf.close() } catch (_: Throwable) {}
             if (wavFile === raf) wavFile = null
+        }
+    }
+
+    private fun syncWavSizes(raf: RandomAccessFile, dataLen: Long) {
+        try {
+            val endPos = 44L + dataLen
+            raf.seek(4)
+            raf.write(intToBytes((36L + dataLen).toInt()))
+            raf.seek(40)
+            raf.write(intToBytes(dataLen.toInt()))
+            raf.seek(endPos)
+        } catch (_: Throwable) {
         }
     }
 

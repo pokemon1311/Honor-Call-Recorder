@@ -120,17 +120,25 @@ class ShizukuRecorderService(private val hostContext: Context) : IRecorderServic
     }
 
     override fun startInternalCapture(outputPath: String, includeMic: Boolean): String {
+        return startInternalCaptureWithDsp(outputPath, includeMic, true)
+    }
+
+    override fun startInternalCaptureWithDsp(
+        outputPath: String,
+        includeMic: Boolean,
+        enhanceVoice: Boolean
+    ): String {
         synchronized(this) {
             if (recording) {
                 stopRecordingInternal()
             }
             stopInternalLocked()
-            val capture = InternalCapture(shellAttributionContext, outputPath, includeMic)
+            val capture = InternalCapture(shellAttributionContext, outputPath, includeMic, enhanceVoice)
             return try {
                 val source = capture.start()
                 internalCapture = capture
                 currentSourceName = source
-                Log.i(TAG, "Started internal capture with $source")
+                Log.i(TAG, "Started internal capture with $source (dsp=$enhanceVoice)")
                 source
             } catch (t: Throwable) {
                 val err = "${t.javaClass.simpleName}: ${t.message}"

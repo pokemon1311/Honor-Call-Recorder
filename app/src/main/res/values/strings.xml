@@ -169,4 +169,9 @@
     <string name="badge_gsm">GSM</string>
     <string name="badge_hd">HD</string>
     <string name="badge_mic">MIC</string>
+
+    <!-- v1.3.8 Voice Enhancement & Noise Reduction -->
+    <string name="setting_voice_dsp_title">Voice clarity &amp; noise reduction</string>
+    <string name="setting_voice_dsp_sub">Cuts background hum/hiss and auto-levels quiet callers</string>
+    <string name="player_clear_voice">Clear</string>
 </resources>

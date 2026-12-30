@@ -42,6 +42,9 @@ object RecorderPrefs {
     private const val KEY_VOIP_MASTER = "voip_master_enabled"
     private const val KEY_VOIP_PREFIX = "voip_app_"
     private const val KEY_ONBOARDING_DONE = "onboarding_wizard_completed_v1"
+    private const val KEY_VOICE_ENHANCE = "voice_enhancement_dsp_enabled"
+    private const val KEY_PLAYBACK_CLEAR_VOICE = "playback_clear_voice_eq"
+    private const val KEY_PLAYBACK_BOOST_DB = "playback_loudness_boost_db"
 
     private fun prefs(context: Context): SharedPreferences =
         context.getSharedPreferences(PREF_NAME, Context.MODE_PRIVATE)
@@ -51,6 +54,27 @@ object RecorderPrefs {
 
     fun setOnboardingCompleted(context: Context, completed: Boolean) {
         prefs(context).edit().putBoolean(KEY_ONBOARDING_DONE, completed).apply()
+    }
+
+    fun isVoiceEnhancementEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_VOICE_ENHANCE, true)
+
+    fun setVoiceEnhancementEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_VOICE_ENHANCE, enabled).apply()
+    }
+
+    fun isPlaybackClearVoiceEnabled(context: Context): Boolean =
+        prefs(context).getBoolean(KEY_PLAYBACK_CLEAR_VOICE, true)
+
+    fun setPlaybackClearVoiceEnabled(context: Context, enabled: Boolean) {
+        prefs(context).edit().putBoolean(KEY_PLAYBACK_CLEAR_VOICE, enabled).apply()
+    }
+
+    fun getPlaybackBoostDb(context: Context): Int =
+        prefs(context).getInt(KEY_PLAYBACK_BOOST_DB, 0)
+
+    fun setPlaybackBoostDb(context: Context, boostDb: Int) {
+        prefs(context).edit().putInt(KEY_PLAYBACK_BOOST_DB, boostDb).apply()
     }
 
     fun isAutoRecordEnabled(context: Context): Boolean =

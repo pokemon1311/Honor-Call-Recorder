@@ -161,4 +161,8 @@
     <string name="badge_gsm">GSM</string>
     <string name="badge_hd">HD</string>
     <string name="badge_mic">MIC</string>
+
+    <string name="setting_voice_dsp_title">Čist glas i uklanjanje šuma</string>
+    <string name="setting_voice_dsp_sub">Uklanja pozadinski šum/tutnjavu i automatski pojačava tihog sagovornika</string>
+    <string name="player_clear_voice">Čist glas</string>
 </resources>

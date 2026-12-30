@@ -158,7 +158,7 @@ class CallRecorderForegroundService : Service() {
     }
 
     private fun startForegroundSafe(notification: Notification): Boolean {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
             try {
                 ServiceCompat.startForeground(
                     this,
@@ -168,18 +168,20 @@ class CallRecorderForegroundService : Service() {
                 )
                 return true
             } catch (se: Exception) {
-                Log.w(TAG, "MICROPHONE FGS not eligible from background, falling back to SPECIAL_USE: ${se.javaClass.simpleName}")
-                return try {
-                    ServiceCompat.startForeground(
-                        this,
-                        NOTIF_ID,
-                        notification,
-                        ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
-                    )
-                    true
-                } catch (e2: Exception) {
-                    Log.e(TAG, "SPECIAL_USE FGS start failed: ${e2.javaClass.simpleName}: ${e2.message}")
-                    false
+                Log.w(TAG, "MICROPHONE FGS not eligible from background, trying fallback: ${se.javaClass.simpleName}")
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                    return try {
+                        ServiceCompat.startForeground(
+                            this,
+                            NOTIF_ID,
+                            notification,
+                            ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE
+                        )
+                        true
+                    } catch (e2: Exception) {
+                        Log.e(TAG, "SPECIAL_USE FGS start failed: ${e2.javaClass.simpleName}: ${e2.message}")
+                        false
+                    }
                 }
             }
         }
@@ -259,10 +261,10 @@ class CallRecorderForegroundService : Service() {
                     showOverlay()
                 }
                 if (RecorderPrefs.isAutoRecordEnabled(this) && !isRecording) {
-                    val delayMs = if (ShizukuBridge.getService() != null) 300L else 500L
+                    val delayMs = 150L
                     mainHandler.postDelayed({
                         if (session is CallSession.Voip && !isRecording) {
-                            startRecordingWhenReady(retriesLeft = 15)
+                            startRecordingWhenReady(retriesLeft = 10)
                         }
                     }, delayMs)
                 }
@@ -333,7 +335,7 @@ class CallRecorderForegroundService : Service() {
         startRecordingInternal()
     }
 
-    private fun startRecordingInternal() {
+    private fun startRecordingInternal(allowRetry: Boolean = true) {
         if (isRecording) return
         val currentSession = session
         if (currentSession is CallSession.Idle) return
@@ -343,6 +345,7 @@ class CallRecorderForegroundService : Service() {
             is CallSession.Manual -> currentSession.includeMic
             else -> true
         }
+        val enhanceVoice = RecorderPrefs.isVoiceEnhancementEnabled(this)
         val preferredAudioSource = when (currentSession) {
             is CallSession.Gsm -> MediaRecorder.AudioSource.VOICE_CALL
             else -> MediaRecorder.AudioSource.VOICE_COMMUNICATION
@@ -358,49 +361,93 @@ class CallRecorderForegroundService : Service() {
         if (useInternalCapture) {
             if (shizukuSvc != null) {
                 try {
-                    result = shizukuSvc.startInternalCapture(outFile.absolutePath, includeMic)
+                    result = shizukuSvc.startInternalCaptureWithDsp(outFile.absolutePath, includeMic, enhanceVoice)
                     if (!result.startsWith("ERROR:")) {
                         usingShizuku = true
                     }
                 } catch (t: Throwable) {
-                    Log.w(TAG, "Shizuku startInternalCapture failed: ${t.javaClass.simpleName}")
+                    Log.w(TAG, "Shizuku startInternalCaptureWithDsp failed: ${t.javaClass.simpleName}")
                     result = "ERROR:${t.message}"
                 }
             } else {
                 result = "ERROR:Shizuku not connected"
             }
-            if (!usingShizuku) {
-                Log.w(TAG, "Internal capture unavailable, falling back to MediaRecorder (.m4a)")
+
+            if (!usingShizuku && shizukuSvc != null) {
+                // Shizuku is running, but internal AudioPolicy failed -> try privileged MediaRecorder (.m4a)
                 cleanupInvalidFile(outFile)
                 outFile = buildFileForSession(currentSession, internalWav = false)
                 currentOutputFile = outFile
+                try {
+                    result = shizukuSvc.startRecording(outFile.absolutePath, preferredAudioSource)
+                    if (!result.startsWith("ERROR:")) {
+                        usingShizuku = true
+                    }
+                } catch (t: Throwable) {
+                    Log.w(TAG, "Shizuku VoIP MediaRecorder fallback failed: ${t.javaClass.simpleName}")
+                    result = "ERROR:${t.message}"
+                }
             }
-        }
-
-        if (!usingShizuku && shizukuSvc != null) {
+        } else if (shizukuSvc != null) {
+            // GSM session with Shizuku -> native modem VOICE_CALL (.m4a)
             try {
                 result = shizukuSvc.startRecording(outFile.absolutePath, preferredAudioSource)
                 if (!result.startsWith("ERROR:")) {
                     usingShizuku = true
                 }
             } catch (t: Throwable) {
-                Log.w(TAG, "Shizuku startRecording failed: ${t.javaClass.simpleName}")
+                Log.w(TAG, "Shizuku GSM startRecording failed: ${t.javaClass.simpleName}")
                 result = "ERROR:${t.message}"
             }
         }
 
+        // Non-Shizuku fallback path (e.g. Huawei EMUI without Wireless Debugging)
         if (!usingShizuku) {
-            result = fallbackRecorder.start(outFile.absolutePath)
+            if (useInternalCapture) {
+                // VoIP / Manual without Shizuku: use resilient AudioRecord PCM -> .wav with DSP
+                // so concurrent WhatsApp mic capture never corrupts MPEG4Writer with stop failed -1007!
+                if (!outFile.extension.equals("wav", ignoreCase = true)) {
+                    cleanupInvalidFile(outFile)
+                    outFile = buildFileForSession(currentSession, internalWav = true)
+                    currentOutputFile = outFile
+                }
+                result = fallbackRecorder.startWavPcm(outFile.absolutePath, enhanceVoice)
+                if (result.startsWith("ERROR:")) {
+                    cleanupInvalidFile(outFile)
+                    outFile = buildFileForSession(currentSession, internalWav = false)
+                    currentOutputFile = outFile
+                    result = fallbackRecorder.start(outFile.absolutePath)
+                }
+            } else {
+                // GSM without Shizuku: prefer .m4a for Honor @ Call Log integration, fallback to .wav PCM
+                result = fallbackRecorder.start(outFile.absolutePath)
+                if (result.startsWith("ERROR:")) {
+                    cleanupInvalidFile(outFile)
+                    outFile = File(outFile.parentFile, "${outFile.nameWithoutExtension}.wav")
+                    currentOutputFile = outFile
+                    result = fallbackRecorder.startWavPcm(outFile.absolutePath, enhanceVoice)
+                }
+            }
         }
 
         if (result.startsWith("ERROR:")) {
             Log.e(TAG, "Recording failed: $result")
             cleanupInvalidFile(outFile)
             currentOutputFile = null
+            if (allowRetry && (currentSession is CallSession.Gsm || currentSession is CallSession.Voip)) {
+                Log.i(TAG, "Scheduling 700ms audio-route retry for active call")
+                mainHandler.postDelayed({
+                    if (!isRecording && session !is CallSession.Idle) {
+                        startRecordingInternal(allowRetry = false)
+                    }
+                }, 700L)
+                return
+            }
             if (currentSession is CallSession.Manual) {
                 session = CallSession.Idle
             }
             RecordingStateHolder.update { it.copy(isRecording = false, lastError = result) }
+            updateOverlayVisuals()
             updateNotification(getString(R.string.notif_error, result.removePrefix("ERROR:")))
         } else {
             isRecording = true
@@ -465,6 +512,8 @@ class CallRecorderForegroundService : Service() {
             }
         }
 
+        val endedSession = session
+        val wasHd = usingShizuku
         isRecording = false
         usingShizuku = false
         activeSource = ""
@@ -473,7 +522,25 @@ class CallRecorderForegroundService : Service() {
         currentOutputFile?.let { file ->
             cleanupInvalidFile(file)
             if (file.exists()) {
-                RecordingRepository.scanMediaFile(this, file)
+                var finalFile = file
+                // If caller name arrived slightly after VoIP recording started, rename placeholder stem cleanly
+                if (endedSession is CallSession.Voip && endedSession.callerName.isNotBlank()) {
+                    val stem = file.nameWithoutExtension
+                    if (stem.contains("_Snimak_") || stem.contains("_Poziv_")) {
+                        val ts = stem.substringAfterLast('_')
+                        val newBase = RecordingRepository.formatVoipBaseName(
+                            endedSession.appLabel,
+                            endedSession.callerName,
+                            ts
+                        )
+                        val renamed = File(file.parentFile, "$newBase.${file.extension}")
+                        if (!renamed.exists() && file.renameTo(renamed)) {
+                            finalFile = renamed
+                            RecordingRepository.recordAudioQuality(this, finalFile.name, isHd = wasHd)
+                        }
+                    }
+                }
+                RecordingRepository.scanMediaFile(this, finalFile)
             }
         }
         currentOutputFile = null

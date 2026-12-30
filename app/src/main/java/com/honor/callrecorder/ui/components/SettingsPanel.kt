@@ -20,6 +20,7 @@ import androidx.compose.material.icons.rounded.Apps
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Layers
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.Card
@@ -57,6 +58,8 @@ import com.honor.callrecorder.update.UpdateCheckResult
 fun SettingsPanel(
     autoRecord: Boolean,
     onAutoRecordChange: (Boolean) -> Unit,
+    voiceEnhance: Boolean,
+    onVoiceEnhanceChange: (Boolean) -> Unit,
     showOverlay: Boolean,
     onShowOverlayChange: (Boolean) -> Unit,
     voipMaster: Boolean,
@@ -88,6 +91,18 @@ fun SettingsPanel(
                 subtitle = stringResource(R.string.setting_auto_record_sub),
                 checked = autoRecord,
                 onCheckedChange = onAutoRecordChange
+            )
+            HorizontalDivider(
+                modifier = Modifier.padding(start = 62.dp, end = 16.dp),
+                color = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.07f)
+            )
+            MagicSettingRow(
+                icon = Icons.Rounded.GraphicEq,
+                iconTint = Color(0xFF00A8E8),
+                title = stringResource(R.string.setting_voice_dsp_title),
+                subtitle = stringResource(R.string.setting_voice_dsp_sub),
+                checked = voiceEnhance,
+                onCheckedChange = onVoiceEnhanceChange
             )
             HorizontalDivider(
                 modifier = Modifier.padding(start = 62.dp, end = 16.dp),

@@ -161,4 +161,8 @@
     <string name="badge_gsm">GSM</string>
     <string name="badge_hd">HD</string>
     <string name="badge_mic">MIC</string>
+
+    <string name="setting_voice_dsp_title">Чистый голос и шумоподавление</string>
+    <string name="setting_voice_dsp_sub">Убирает фоновый шум/гул и автоматически усиливает тихого собеседника</string>
+    <string name="player_clear_voice">Чёткость</string>
 </resources>

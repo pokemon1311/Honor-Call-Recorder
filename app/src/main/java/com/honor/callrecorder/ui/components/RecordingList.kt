@@ -36,6 +36,7 @@ import androidx.compose.material.icons.rounded.RadioButtonUnchecked
 import androidx.compose.material.icons.rounded.Replay10
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.material.icons.rounded.Share
+import androidx.compose.material.icons.rounded.VolumeUp
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -544,6 +545,8 @@ fun BottomMiniPlayer(
     item: CallRecordingItem,
     isPlaying: Boolean,
     playbackSpeed: Float,
+    clearVoiceEq: Boolean,
+    loudnessBoostDb: Int,
     progress: Float,
     positionMs: Long,
     durationMs: Long,
@@ -552,6 +555,8 @@ fun BottomMiniPlayer(
     onSkipBack10: () -> Unit,
     onSkipForward10: () -> Unit,
     onCycleSpeed: () -> Unit,
+    onToggleClearVoice: () -> Unit,
+    onCycleBoostDb: () -> Unit,
     onShare: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -712,8 +717,53 @@ fun BottomMiniPlayer(
                     }
                 }
 
-                // Symmetry spacer matching speed pill width
-                Spacer(Modifier.width(46.dp))
+                // Right-side live DSP pills: Clear Voice EQ + Loudness Boost (+6dB / +12dB)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Surface(
+                        shape = RoundedCornerShape(11.dp),
+                        color = if (clearVoiceEq) HonorCyan else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        modifier = Modifier.clickable { onToggleClearVoice() }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.player_clear_voice),
+                            color = if (clearVoiceEq) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.72f),
+                            fontWeight = FontWeight.Bold,
+                            fontSize = 11.sp,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp)
+                        )
+                    }
+
+                    val boostActive = loudnessBoostDb > 0
+                    Surface(
+                        shape = RoundedCornerShape(11.dp),
+                        color = if (boostActive) HonorGreen else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.08f),
+                        modifier = Modifier.clickable { onCycleBoostDb() }
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = Icons.Rounded.VolumeUp,
+                                contentDescription = null,
+                                tint = if (boostActive) Color.White else MaterialTheme.colorScheme.onSurface.copy(alpha = 0.7f),
+                                modifier = Modifier.size(14.dp)
+                            )
+                            if (boostActive) {
+                                Spacer(Modifier.width(3.dp))
+                                Text(
+                                    text = "+${loudnessBoostDb}dB",
+                                    color = Color.White,
+                                    fontWeight = FontWeight.Bold,
+                                    fontSize = 11.sp
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
     }

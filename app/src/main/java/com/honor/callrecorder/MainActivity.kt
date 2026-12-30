@@ -447,6 +447,7 @@ private fun HonorRecorderScreen(
     val snackbarHostState = remember { SnackbarHostState() }
 
     var autoRecord by remember { mutableStateOf(RecorderPrefs.isAutoRecordEnabled(context)) }
+    var voiceEnhance by remember { mutableStateOf(RecorderPrefs.isVoiceEnhancementEnabled(context)) }
     var showOverlay by remember { mutableStateOf(RecorderPrefs.isOverlayEnabled(context)) }
     var voipMaster by remember { mutableStateOf(RecorderPrefs.isVoipMasterEnabled(context)) }
     var voipEnabledMap by remember {
@@ -696,6 +697,8 @@ private fun HonorRecorderScreen(
                     item = activePlayingItem,
                     isPlaying = uiState.isPlaying,
                     playbackSpeed = uiState.playbackSpeed,
+                    clearVoiceEq = uiState.clearVoiceEq,
+                    loudnessBoostDb = uiState.loudnessBoostDb,
                     progress = uiState.playbackProgress,
                     positionMs = uiState.playbackPosMs.toLong(),
                     durationMs = if (uiState.playbackDurMs > 0) uiState.playbackDurMs.toLong() else activePlayingItem.durationMs,
@@ -704,6 +707,8 @@ private fun HonorRecorderScreen(
                     onSkipBack10 = { viewModel.skipByMs(-10_000) },
                     onSkipForward10 = { viewModel.skipByMs(10_000) },
                     onCycleSpeed = { viewModel.cyclePlaybackSpeed() },
+                    onToggleClearVoice = { viewModel.togglePlaybackClearVoice() },
+                    onCycleBoostDb = { viewModel.cyclePlaybackBoostDb() },
                     onShare = { onShareFiles(listOf(activePlayingItem.file)) },
                     onClose = { viewModel.stopPlayer() }
                 )
@@ -873,6 +878,11 @@ private fun HonorRecorderScreen(
                             onAutoRecordChange = {
                                 autoRecord = it
                                 RecorderPrefs.setAutoRecordEnabled(context, it)
+                            },
+                            voiceEnhance = voiceEnhance,
+                            onVoiceEnhanceChange = {
+                                voiceEnhance = it
+                                RecorderPrefs.setVoiceEnhancementEnabled(context, it)
                             },
                             showOverlay = showOverlay,
                             onShowOverlayChange = { next ->

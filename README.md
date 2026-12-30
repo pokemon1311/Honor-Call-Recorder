@@ -38,6 +38,7 @@ Every release ships **two signed APKs** compiled from the exact same source tree
 ### 1. Native Line & Internal Audio (No Root)
 - **GSM Modem Line Capture (`VOICE_CALL`):** Runs an isolated privileged audio service through **Shizuku (`uid=2000` / `com.android.shell`)** to record both sides directly from the cellular audio path — crystal-clear over earpiece, speaker, or Bluetooth headset, with no room echo or call-recording announcement tone.
 - **`RINGING` Pre-Warming:** Binds the Shizuku user service as soon as an incoming call starts ringing so recording begins within milliseconds of answering (no clipped first 2–3 seconds).
+- **Voice Clarity & Noise Reduction (DSP):** Optional on-device processing during recording — 115 Hz rumble filter, gentle noise gate for background hiss during pauses, automatic leveling of quiet callers, hardware `NoiseSuppressor` / `AutomaticGainControl`, and a soft-knee limiter that prevents clipping when both sides talk at once.
 - **Internal VoIP Audio (`.wav`) + Automatic `.m4a` Fallback:** Captures internal app playback mixed with microphone audio on Android 10–17 (with multi-signature reflection fallbacks across Android 10–13, 14, and 15–17). Works immediately via standard microphone fallback even before Shizuku is configured.
 
 ### 2. Stock Honor / Huawei Call Log & Sound Recorder Integration
@@ -59,7 +60,7 @@ Every release ships **two signed APKs** compiled from the exact same source tree
 ### 5. Archive-Ready Player & Management (Tested on 2,350+ Recordings)
 - **Instant Async Loading:** Single bulk `MediaStore` duration query + cached metadata loads 2,000+ recordings smoothly without main-thread freezes.
 - **Recordings First Layout:** Settings stay neatly tucked behind the top-bar tuning icon by default so search, horizontal date chips, the **Calendar Date Picker**, and recent calls are immediately visible.
-- **Sticky Bottom Mini-Player:** Clear circular Play/Pause buttons on every card open a persistent bottom dock with smooth scrubbing, **`-10s` / `+10s`** skip buttons, and pitch-preserved **`1x` / `1.5x` / `2x`** playback speed.
+- **Sticky Bottom Mini-Player:** Clear circular Play/Pause buttons on every card open a persistent bottom dock with smooth scrubbing, **`-10s` / `+10s`** skip buttons, pitch-preserved **`1x` / `1.5x` / `2x`** playback speed, a live **Clear Voice** EQ, and a **`+6 dB` / `+12 dB`** loudness boost (works on older recordings too).
 - **Multi-Select & 5-Second Undo Delete:** Long-press any recording to enter multi-select mode (with 1-tap **"Select day"**, batch sharing, and batch deletion). Deleting hides items immediately and shows a **5-second crash-safe Undo Snackbar** before physical deletion — preventing accidental loss without annoying confirmation pop-ups.
 - **At-a-Glance Visual Badges:** Color-coded **`GSM`** vs **`WhatsApp` / `Viber` / `Telegram`** badges paired with **`HD`** (modem/internal) vs **`MIC`** (standard mic) quality tags.
 

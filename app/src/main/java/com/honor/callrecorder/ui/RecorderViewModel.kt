@@ -4,9 +4,12 @@ import android.app.Application
 import android.content.Context
 import android.media.MediaPlayer
 import android.media.PlaybackParams
+import android.media.audiofx.DynamicsProcessing
+import android.media.audiofx.LoudnessEnhancer
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.honor.callrecorder.R
+import com.honor.callrecorder.RecorderPrefs
 import com.honor.callrecorder.data.CallRecordingItem
 import com.honor.callrecorder.data.RecordingRepository
 import com.honor.callrecorder.update.AppUpdater
@@ -43,6 +46,8 @@ data class RecorderScreenState(
     val playingFile: File? = null,
     val isPlaying: Boolean = false,
     val playbackSpeed: Float = 1.0f,
+    val clearVoiceEq: Boolean = true,
+    val loudnessBoostDb: Int = 0,
     val playbackProgress: Float = 0f,
     val playbackPosMs: Int = 0,
     val playbackDurMs: Int = 0,
@@ -58,11 +63,17 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
     private val appContext = application.applicationContext
 
     private val _uiState = MutableStateFlow(
-        RecorderScreenState(currentVersion = AppUpdater.getCurrentVersionName(appContext))
+        RecorderScreenState(
+            currentVersion = AppUpdater.getCurrentVersionName(appContext),
+            clearVoiceEq = RecorderPrefs.isPlaybackClearVoiceEnabled(appContext),
+            loudnessBoostDb = RecorderPrefs.getPlaybackBoostDb(appContext)
+        )
     )
     val uiState: StateFlow<RecorderScreenState> = _uiState.asStateFlow()
 
     private var player: MediaPlayer? = null
+    private var dynamicsProcessing: DynamicsProcessing? = null
+    private var loudnessEnhancer: LoudnessEnhancer? = null
     private var progressJob: Job? = null
     private var loadJob: Job? = null
     private var pendingDeleteJob: Job? = null
@@ -198,6 +209,7 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
             if (desiredSpeed != 1.0f) {
                 applyPlaybackSpeedIfPossible(mp, desiredSpeed, preservePosMs = 0)
             }
+            attachPlaybackAudioEffects(mp.audioSessionId)
             player = mp
             _uiState.update {
                 it.copy(
@@ -260,6 +272,75 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
             val savedPos = runCatching { mp.currentPosition }.getOrDefault(0)
             applyPlaybackSpeedIfPossible(mp, nextSpeed, preservePosMs = savedPos)
         }
+    }
+
+    fun togglePlaybackClearVoice() {
+        val next = !_uiState.value.clearVoiceEq
+        RecorderPrefs.setPlaybackClearVoiceEnabled(appContext, next)
+        _uiState.update { it.copy(clearVoiceEq = next) }
+        runCatching { dynamicsProcessing?.enabled = next }
+    }
+
+    fun cyclePlaybackBoostDb() {
+        val nextDb = when (_uiState.value.loudnessBoostDb) {
+            0 -> 6
+            6 -> 12
+            else -> 0
+        }
+        RecorderPrefs.setPlaybackBoostDb(appContext, nextDb)
+        _uiState.update { it.copy(loudnessBoostDb = nextDb) }
+        runCatching {
+            loudnessEnhancer?.setTargetGain(nextDb * 100)
+            loudnessEnhancer?.enabled = nextDb > 0
+        }
+    }
+
+    private fun attachPlaybackAudioEffects(sessionId: Int) {
+        releasePlaybackAudioEffects()
+        if (sessionId <= 0) return
+        val state = _uiState.value
+
+        // 5-band Vocal Presence & Noise-Cut DynamicsProcessing EQ + Limiter
+        runCatching {
+            val cfg = DynamicsProcessing.Config.Builder(
+                DynamicsProcessing.VARIANT_FAVOR_FREQUENCY_RESOLUTION,
+                1,
+                true,
+                5,
+                false,
+                0,
+                false,
+                0,
+                true
+            ).build()
+            val dp = DynamicsProcessing(0, sessionId, cfg)
+            val eq = DynamicsProcessing.Eq(true, true, 5).apply {
+                getBand(0).apply { isEnabled = true; cutoffFrequency = 140f; gain = -7.5f }
+                getBand(1).apply { isEnabled = true; cutoffFrequency = 450f; gain = -2.0f }
+                getBand(2).apply { isEnabled = true; cutoffFrequency = 1500f; gain = 1.5f }
+                getBand(3).apply { isEnabled = true; cutoffFrequency = 3800f; gain = 4.8f }
+                getBand(4).apply { isEnabled = true; cutoffFrequency = 16000f; gain = -3.5f }
+            }
+            dp.setPreEqAllChannelsTo(eq)
+            dp.enabled = state.clearVoiceEq
+            dynamicsProcessing = dp
+        }
+
+        // Loudness boost (+6 dB / +12 dB) for quiet far-end callers
+        runCatching {
+            val le = LoudnessEnhancer(sessionId).apply {
+                setTargetGain(state.loudnessBoostDb * 100)
+                enabled = state.loudnessBoostDb > 0
+            }
+            loudnessEnhancer = le
+        }
+    }
+
+    private fun releasePlaybackAudioEffects() {
+        runCatching { dynamicsProcessing?.release() }
+        dynamicsProcessing = null
+        runCatching { loudnessEnhancer?.release() }
+        loudnessEnhancer = null
     }
 
     private fun applyPlaybackSpeedIfPossible(mp: MediaPlayer, speed: Float, preservePosMs: Int) {
@@ -358,6 +439,7 @@ class RecorderViewModel(application: Application) : AndroidViewModel(application
     fun stopPlayer() {
         progressJob?.cancel()
         progressJob = null
+        releasePlaybackAudioEffects()
         try {
             player?.stop()
             player?.release()

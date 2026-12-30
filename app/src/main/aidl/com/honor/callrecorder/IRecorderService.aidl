@@ -9,5 +9,6 @@ interface IRecorderService {
     // Captures all internal playback (media, VoIP/voice-communication, notifications...) plus optional microphone mix.
     // Returns "INTERNAL+MIC", "INTERNAL" or "ERROR:<msg>"
     String startInternalCapture(String outputPath, boolean includeMic) = 5;
+    String startInternalCaptureWithDsp(String outputPath, boolean includeMic, boolean enhanceVoice) = 6;
     void destroy() = 16777114;
 }

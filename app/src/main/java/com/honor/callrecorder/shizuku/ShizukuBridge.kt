@@ -129,7 +129,7 @@ object ShizukuBridge {
                 .daemon(false)
                 .processNameSuffix("honor_recorder_shizuku")
                 .debuggable(false)
-                .version(1)
+                .version(com.honor.callrecorder.BuildConfig.VERSION_CODE)
             Shizuku.bindUserService(args, userServiceConnection)
         } catch (t: Throwable) {
             Log.e(TAG, "bindUserService failed: ${t.message}")

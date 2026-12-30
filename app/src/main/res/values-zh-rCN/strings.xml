@@ -161,4 +161,8 @@
     <string name="badge_gsm">电话</string>
     <string name="badge_hd">高清</string>
     <string name="badge_mic">麦克风</string>
+
+    <string name="setting_voice_dsp_title">人声增强与智能降噪</string>
+    <string name="setting_voice_dsp_sub">消除环境底噪与低频杂音，并自动均衡放大微弱对端人声</string>
+    <string name="player_clear_voice">清晰人声</string>
 </resources>
