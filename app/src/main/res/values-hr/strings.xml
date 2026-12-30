@@ -28,6 +28,10 @@
 
     <string name="storage_title">Pristup folderu Sounds/CallRecord</string>
     <string name="storage_subtitle">Potrebno za prikaz snimaka u Honor Call Log-u i Snimaču zvuka.</string>
+    <string name="overlay_perm_title">Prikaz preko drugih aplikacija</string>
+    <string name="overlay_perm_subtitle">Potrebno za plutajuću Honor pilulu tokom poziva.</string>
+    <string name="a11y_perm_title">Servis pristupačnosti (Accessibility)</string>
+    <string name="a11y_perm_subtitle">Osigurava pouzdano automatsko snimanje u pozadini i WhatsApp/VoIP pozive.</string>
     <string name="btn_allow">Dozvoli</string>
 
     <string name="setting_auto_record_title">Automatsko snimanje poziva</string>
