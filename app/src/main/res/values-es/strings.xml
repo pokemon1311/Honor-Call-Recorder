@@ -28,6 +28,10 @@
 
     <string name="storage_title">Acceso a Sounds/CallRecord</string>
     <string name="storage_subtitle">Necesario para mostrar grabaciones en el registro de llamadas de Honor.</string>
+    <string name="overlay_perm_title">Mostrar sobre otras apps</string>
+    <string name="overlay_perm_subtitle">Necesario para mostrar la cápsula flotante Honor durante llamadas.</string>
+    <string name="a11y_perm_title">Servicio de accesibilidad</string>
+    <string name="a11y_perm_subtitle">Mantiene fiable la grabación en segundo plano y detecta llamadas VoIP.</string>
     <string name="btn_allow">Permitir</string>
 
     <string name="setting_auto_record_title">Grabación automática</string>
